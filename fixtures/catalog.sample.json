@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "source": "mrbike-sample",
+  "currency": "IRT",
+  "products": [
+    {
+      "id": "sample-bike",
+      "slug": "sample-mountain-bike",
+      "title": "دوچرخه کوهستان آزمایشی",
+      "category": { "slug": "mountain-bikes", "name": "دوچرخه کوهستان" },
+      "brand": { "slug": "sample-brand", "name": "برند آزمایشی" },
+      "specs": { "دوشاخ": "آزمایشی" },
+      "variants": [
+        {
+          "id": "medium",
+          "sku": "SAMPLE-MTB-M",
+          "attributes": { "سایز": "M" },
+          "price": "32500000",
+          "compareAt": "36000000",
+          "stock": 4
+        },
+        {
+          "id": "large",
+          "sku": "SAMPLE-MTB-L",
+          "attributes": { "سایز": "L" },
+          "price": "32500000",
+          "stock": 0
+        }
+      ],
+      "media": [{ "file": "mr-bike.png", "alt": "نشان مستر بایک برای آزمون ورود رسانه" }],
+      "legacyPaths": ["/legacy/sample-mountain-bike"]
+    },
+    {
+      "id": "sample-helmet",
+      "slug": "sample-helmet",
+      "title": "کلاه دوچرخه‌سواری آزمایشی",
+      "category": { "slug": "accessories", "name": "لوازم جانبی" },
+      "brand": { "slug": "sample-brand", "name": "برند آزمایشی" },
+      "variants": [{ "id": "standard", "sku": "SAMPLE-HELMET", "price": "1450000", "stock": 8 }]
+    }
+  ]
+}

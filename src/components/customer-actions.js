@@ -1,0 +1,114 @@
+"use client";
+
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { localPhone } from "./phone";
+
+export function LogoutButton() {
+  const router = useRouter();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(false);
+  return <div>
+    <button className="button account-secondary" type="button" disabled={busy} onClick={async () => {
+      setBusy(true);
+      setError(false);
+      try {
+        const response = await fetch("/api/auth/sign-out", { method: "POST" });
+        if (!response.ok) throw new Error();
+        router.replace("/login");
+        router.refresh();
+      } catch {
+        setError(true);
+        setBusy(false);
+      }
+    }}>{busy ? "در حال خروج…" : "خروج از حساب"}</button>
+    {error && <p className="account-error" role="alert">خروج انجام نشد. دوباره تلاش کنید.</p>}
+  </div>;
+}
+
+const fields = [
+  ["recipient", "نام گیرنده", 120, "name"],
+  ["phone", "موبایل گیرنده", 24, "tel"],
+  ["province", "استان", 80, "address-level1"],
+  ["city", "شهر", 80, "address-level2"],
+  ["postal_code", "کد پستی", 10, "postal-code"],
+];
+
+export function AddressManager({ addresses }) {
+  const router = useRouter();
+  const [editing, setEditing] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState("");
+  const [error, setError] = useState("");
+  const [removing, setRemoving] = useState(null);
+
+  async function save(method, body) {
+    if (busy) return;
+    setBusy(true);
+    setError("");
+    setMessage("");
+    try {
+      const result = await fetch("/api/account/addresses", {
+        method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
+      });
+      if (!result.ok) {
+        const response = await result.json().catch(() => ({}));
+        if (result.status === 401) {
+          router.replace("/login");
+          router.refresh();
+          return;
+        }
+        setError(response.code === "INVALID_INPUT" ? "اطلاعات نشانی و کد پستی ۱۰ رقمی را بررسی کنید." : "ثبت تغییرات انجام نشد.");
+        return;
+      }
+      setEditing(null);
+      setRemoving(null);
+      setMessage(method === "DELETE" ? "نشانی حذف شد." : "نشانی ذخیره شد.");
+      router.refresh();
+    } catch {
+      setError("ارتباط قطع شد. دوباره تلاش کنید.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return <>
+    <div className="account-actions">
+      <button className="button button-primary" type="button" disabled={busy} onClick={() => { setEditing({}); setRemoving(null); setError(""); setMessage(""); }}>افزودن نشانی</button>
+    </div>
+    {message && <p className="account-message" role="status">{message}</p>}
+    {error && <p className="account-error" role="alert">{error}</p>}
+    {editing && <form className="account-form address-form" key={editing.id ?? "new"} onSubmit={(event) => {
+      event.preventDefault();
+      const values = Object.fromEntries(new FormData(event.currentTarget));
+      save(editing.id ? "PATCH" : "POST", { ...values, id: editing.id });
+    }}>
+      {fields.map(([name, label, maxLength, autoComplete]) => {
+        const numeric = name === "phone" || name === "postal_code";
+        return <label key={name}>{label}<input name={name} defaultValue={name === "phone" ? localPhone(editing.phone) : editing[name]}
+          maxLength={maxLength} autoComplete={autoComplete} inputMode={numeric ? "numeric" : undefined} dir={numeric ? "ltr" : undefined} required /></label>;
+      })}
+      <label className="address-wide">نشانی کامل<textarea name="street_address" defaultValue={editing.street_address} maxLength={500} autoComplete="street-address" rows={3} required /></label>
+      <div className="account-actions address-wide">
+        <button className="button button-primary" disabled={busy}>ذخیرهٔ نشانی</button>
+        <button className="button account-secondary" type="button" disabled={busy} onClick={() => { setEditing(null); setError(""); }}>انصراف</button>
+      </div>
+    </form>}
+    {!addresses.length && !editing && <p className="empty-message">هنوز نشانی ثبت نکرده‌اید.</p>}
+    <ul className="account-list">
+      {addresses.map((entry) => <li key={entry.id} className="account-panel">
+        <h2>{entry.recipient}</h2>
+        <p>{entry.province}، {entry.city}، {entry.street_address}</p>
+        <p>کد پستی <bdi dir="ltr">{entry.postal_code}</bdi> · موبایل <bdi dir="ltr">{localPhone(entry.phone)}</bdi></p>
+        {removing === entry.id ? <div className="account-actions">
+          <span>این نشانی حذف شود؟</span>
+          <button type="button" className="button button-primary" disabled={busy} onClick={() => save("DELETE", { id: entry.id })}>حذف نشانی</button>
+          <button type="button" className="button account-secondary" disabled={busy} onClick={() => setRemoving(null)}>انصراف</button>
+        </div> : <div className="account-actions">
+          <button type="button" className="account-text-button" disabled={busy} onClick={() => { setEditing(entry); setError(""); }}>ویرایش</button>
+          <button type="button" className="account-text-button" disabled={busy} onClick={() => { setRemoving(entry.id); setEditing(null); setError(""); }}>حذف</button>
+        </div>}
+      </li>)}
+    </ul>
+  </>;
+}

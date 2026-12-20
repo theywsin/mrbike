@@ -1,0 +1,73 @@
+x-database-url: &database-url
+  DATABASE_URL: postgresql://${POSTGRES_USER:?set POSTGRES_USER}:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:?set POSTGRES_DB}
+
+services:
+  db:
+    image: ${POSTGRES_IMAGE:-postgres:17.12-bookworm}
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:?set POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER:?set POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  migrate:
+    image: ${COMPOSE_PROJECT_NAME:-mrbike-redesgine}-migrate
+    build:
+      context: .
+      target: migrate
+      args:
+        NODE_IMAGE: ${NODE_IMAGE:-node:22.23.2-bookworm-slim}
+    environment: *database-url
+    depends_on:
+      db:
+        condition: service_healthy
+
+  reservations:
+    image: ${COMPOSE_PROJECT_NAME:-mrbike-redesgine}-migrate
+    pull_policy: never
+    command: ["node", "scripts/expire-orders.mjs", "--watch"]
+    environment: *database-url
+    restart: unless-stopped
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+  app:
+    build:
+      context: .
+      target: app
+      args:
+        NODE_IMAGE: ${NODE_IMAGE:-node:22.23.2-bookworm-slim}
+    environment:
+      <<: *database-url
+      PAYMENT_PROVIDER: ${PAYMENT_PROVIDER:-disabled}
+      CATALOG_DEMO: ${CATALOG_DEMO:-0}
+      CATALOG_MEDIA_DIR: /app/catalog-media
+      BETTER_AUTH_URL: ${BETTER_AUTH_URL:-http://127.0.0.1:${APP_PORT:-3000}}
+      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:-}
+      AUTH_TRUST_PROXY: ${AUTH_TRUST_PROXY:-0}
+      MELIPAYAMAK_API_TOKEN: ${MELIPAYAMAK_API_TOKEN:-}
+      MELIPAYAMAK_PATTERN_ID: ${MELIPAYAMAK_PATTERN_ID:-}
+    volumes:
+      - "${CATALOG_MEDIA_DIR:-./.data/catalog-media}:/app/catalog-media"
+    ports:
+      - "127.0.0.1:${APP_PORT:-3000}:3000"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+volumes:
+  postgres_data:

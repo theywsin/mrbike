@@ -1,0 +1,39 @@
+{
+  "name": "mrbike",
+  "version": "0.1.0",
+  "private": true,
+  "engines": {
+    "node": "22.x"
+  },
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "lint": "eslint .",
+    "db:migrate": "node --env-file-if-exists=.env scripts/migrate.mjs",
+    "catalog:import": "node --env-file-if-exists=.env scripts/import-catalog.mjs",
+    "test:catalog": "node --env-file-if-exists=.env --test tests/catalog-import.test.mjs",
+    "test:account": "node --env-file-if-exists=.env --test tests/account.test.mjs",
+    "orders:expire": "node --env-file-if-exists=.env scripts/expire-orders.mjs",
+    "test:checkout": "node --env-file-if-exists=.env --test tests/checkout.test.mjs",
+    "admin:grant": "node --env-file-if-exists=.env scripts/grant-admin.mjs",
+    "test:admin": "node --env-file-if-exists=.env --test tests/admin.test.mjs",
+    "admin:password": "node --env-file-if-exists=.env scripts/admin-password.mjs"
+  },
+  "dependencies": {
+    "@lottiefiles/dotlottie-react": "^0.22.4",
+    "better-auth": "1.7.28",
+    "next": "16.4.6",
+    "pg": "8.23.1",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "server-only": "0.0.1"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "4.3.5",
+    "eslint": "9.39.5",
+    "eslint-config-next": "16.4.6",
+    "node-pg-migrate": "8.0.4",
+    "tailwindcss": "4.3.5"
+  }
+}

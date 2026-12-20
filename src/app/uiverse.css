@@ -1,0 +1,142 @@
+/*
+ * Adapted Uiverse elements
+ * Copyright (c) 2026 SelfMadeSystem — https://uiverse.io/SelfMadeSystem/pretty-treefrog-77
+ * Copyright (c) 2026 JustCode14 — https://uiverse.io/JustCode14/red-dingo-61
+ * Copyright (c) 2026 vinodjangid07 — https://uiverse.io/vinodjangid07/tame-eagle-29
+ * Copyright (c) 2026 gharsh11032000 — https://uiverse.io/gharsh11032000/funny-badger-91
+ * Copyright (c) 2026 mrhyddenn — https://uiverse.io/mrhyddenn/moody-badger-62
+ * Copyright (c) 2026 mrpumps31232 — https://uiverse.io/mrpumps31232/heavy-bear-50
+ * Copyright (c) 2026 dovatgabriel (Gabriel) — https://uiverse.io/dovatgabriel/jolly-kangaroo-36
+ *
+ * Permission is hereby granted, free of charge, to any person obtaining a copy
+ * of this software and associated documentation files (the "Software"), to
+ * deal in the Software without restriction, including without limitation the
+ * rights to use, copy, modify, merge, publish, distribute, sublicense, and/or
+ * sell copies of the Software, and to permit persons to whom the Software is
+ * furnished to do so, subject to the following conditions:
+ *
+ * The above copyright notice and this permission notice shall be included in
+ * all copies or substantial portions of the Software.
+ *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+ * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+ * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+ * AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+ * LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+ * FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS
+ * IN THE SOFTWARE.
+ */
+
+.button.store-glow {
+  box-shadow: 0 0 1rem #c92c1e30;
+  transition: background-color .18s, box-shadow .22s;
+}
+
+.button.store-glow:focus-visible {
+  outline-color: white;
+  box-shadow: 0 0 .45rem #c92c1e7a, 0 0 1.65rem #c92c1e59;
+}
+
+@media (hover: hover) {
+  .button.store-glow:hover {
+    box-shadow: 0 0 .45rem #c92c1e7a, 0 0 1.65rem #c92c1e59;
+  }
+}
+
+.catalog-filters .filter-checkbox { cursor: pointer; width: fit-content; }
+
+.store-check {
+  flex: 0 0 auto;
+  display: inline-grid;
+  place-items: center;
+  position: relative;
+  inline-size: 1.4rem;
+  block-size: 1.4rem;
+}
+
+.store-check input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  margin: 0;
+  cursor: pointer;
+}
+
+.store-check-icon {
+  display: grid;
+  place-items: center;
+  inline-size: 100%;
+  block-size: 100%;
+  border-radius: 50%;
+  border: 1.5px solid var(--muted);
+  background: white;
+  pointer-events: none;
+  transition: background-color .18s, border-color .18s;
+}
+
+.store-check-icon svg { width: .9rem; height: .9rem; }
+
+.store-check-icon path {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  transition: stroke-dashoffset .2s ease-out;
+}
+
+.store-check input:checked + .store-check-icon {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: white;
+}
+
+.store-check input:checked + .store-check-icon path { stroke-dashoffset: 0; }
+
+.store-check input:focus-visible + .store-check-icon {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+@media (forced-colors: active) {
+  .store-check input { opacity: 1; }
+  .store-check-icon { display: none; }
+}
+
+.store-cradle {
+  display: inline-flex;
+  align-items: center;
+  flex: 0 0 auto;
+  gap: .13rem;
+  direction: ltr;
+  padding-inline: .15rem;
+}
+
+.store-cradle span {
+  width: .28rem;
+  height: .28rem;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.store-cradle span:first-child { animation: store-cradle-left 1.4s ease-in-out infinite; }
+.store-cradle span:last-child { animation: store-cradle-right 1.4s ease-in-out infinite; }
+
+@keyframes store-cradle-left {
+  0%, 50%, 100% { transform: translate(0); }
+  25% { transform: translate(-.19rem, -.23rem); }
+}
+
+@keyframes store-cradle-right {
+  0%, 50%, 100% { transform: translate(0); }
+  75% { transform: translate(.19rem, -.23rem); }
+}
+
+.store-loading-status {
+  display: flex;
+  align-items: center;
+  gap: .65rem;
+}
+
+.store-loading-status .store-cradle { color: var(--accent); }
+
+@media (prefers-reduced-motion: reduce) {
+  .store-cradle span:first-child, .store-cradle span:last-child { animation: none; }
+}

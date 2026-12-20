@@ -1,0 +1,132 @@
+import "server-only";
+import { randomUUID } from "node:crypto";
+import { getDatabase } from "@/server/db";
+import { CommerceError } from "@/server/commerce/cart";
+import { inTransaction } from "@/server/commerce/reservations.mjs";
+import { audit } from "./access";
+import { bool, integer, invalid, missing, objectField, slug, text, uuid } from "./fields";
+
+const taxonomyTables = { category: "categories", brand: "brands" };
+
+export async function taxonomy() {
+  const db = getDatabase();
+  const [categories, brands] = await Promise.all(Object.values(taxonomyTables).map((table) =>
+    db.query(`SELECT id, name, slug FROM commerce.${table} ORDER BY name, id`)));
+  return { categories: categories.rows, brands: brands.rows };
+}
+
+export async function productList(q, page) {
+  const { rows } = await getDatabase().query(`
+    SELECT p.id, p.title, p.slug, p.active, c.name AS category
+    FROM commerce.products p JOIN commerce.categories c ON c.id = p.category_id
+    WHERE strpos(lower(p.title || ' ' || p.slug), lower($1)) > 0 OR EXISTS (
+      SELECT 1 FROM commerce.variants v WHERE v.product_id = p.id AND strpos(lower(v.sku), lower($1)) > 0
+    )
+    ORDER BY p.created_at DESC, p.id LIMIT 26 OFFSET $2
+  `, [q, (page - 1) * 25]);
+  return { rows: rows.slice(0, 25), more: rows.length > 25 };
+}
+
+export async function adminProduct(id) {
+  uuid(id);
+  const db = getDatabase();
+  const { rows: [product] } = await db.query("SELECT * FROM commerce.products WHERE id = $1", [id]);
+  if (!product) return null;
+  const [variants, media] = await Promise.all([
+    db.query(`
+      SELECT v.*, i.on_hand, i.reserved FROM commerce.variants v
+      LEFT JOIN commerce.inventory i ON i.variant_id = v.id
+      WHERE v.product_id = $1 ORDER BY v.sku
+    `, [id]),
+    db.query("SELECT position, storage_key, alt_text FROM commerce.product_media WHERE product_id = $1 ORDER BY position", [id]),
+  ]);
+  return { ...product, variants: variants.rows, media: media.rows };
+}
+
+export function saveTaxonomy(actor, input) {
+  const table = Object.hasOwn(taxonomyTables, input.kind) && taxonomyTables[input.kind];
+  if (!table) invalid();
+  const values = [text(input.name, 120), slug(input.slug)];
+  return inTransaction(getDatabase(), async (client) => {
+    const { rows: [row] } = input.id ?
+      await client.query(`UPDATE commerce.${table} SET name = $1, slug = $2 WHERE id = $3 RETURNING id`, [...values, uuid(input.id)]) :
+      await client.query(`INSERT INTO commerce.${table} (name, slug) VALUES ($1, $2) RETURNING id`, values);
+    if (!row) missing();
+    await audit(client, actor, input.kind, row.id, "save", { name: values[0], slug: values[1] });
+    return { id: row.id };
+  });
+}
+
+export function saveProduct(actor, input) {
+  const values = [
+    text(input.title, 180), slug(input.slug), uuid(input.category_id),
+    input.brand_id ? uuid(input.brand_id) : null, text(input.description, 2500, true),
+    objectField(input.specs), bool(input.active),
+  ];
+  return inTransaction(getDatabase(), async (client) => {
+    let product;
+    if (input.id) {
+      const id = uuid(input.id);
+      const { rows: [previous] } = await client.query("SELECT slug FROM commerce.products WHERE id = $1 FOR UPDATE", [id]);
+      if (!previous) missing();
+      ({ rows: [product] } = await client.query(`
+        UPDATE commerce.products SET title=$1, slug=$2, category_id=$3, brand_id=$4,
+          description=$5, specs=$6, active=$7 WHERE id=$8 RETURNING id
+      `, [...values, id]));
+      if (previous.slug !== values[1]) {
+        await client.query(`
+          INSERT INTO commerce.product_redirects (old_path, product_id) VALUES ($1, $2)
+          ON CONFLICT (old_path) DO NOTHING
+        `, [`/product/${encodeURIComponent(previous.slug)}`, id]);
+      }
+    } else {
+      ({ rows: [product] } = await client.query(`
+        INSERT INTO commerce.products (title, slug, category_id, brand_id, description, specs, active, source, source_id)
+        VALUES ($1,$2,$3,$4,$5,$6,$7,'admin',$8) RETURNING id
+      `, [...values, randomUUID()]));
+    }
+    await audit(client, actor, "product", product.id, "save", { slug: values[1], active: values[6] });
+    return { id: product.id };
+  });
+}
+
+export function saveVariant(actor, input) {
+  const product = uuid(input.product_id);
+  const sku = text(input.sku, 100);
+  const price = integer(input.price_irr, 9223372036854775807n);
+  const compare = input.compare_at_irr === "" || input.compare_at_irr == null ? null : integer(input.compare_at_irr, 9223372036854775807n);
+  if (compare !== null && BigInt(compare) <= BigInt(price)) invalid();
+  const stock = Number(integer(input.on_hand, 2147483647n));
+  const values = [sku, objectField(input.attributes), price, compare, bool(input.active)];
+  return inTransaction(getDatabase(), async (client) => {
+    let id;
+    let before = null;
+    if (input.id) {
+      id = uuid(input.id);
+      const { rows: [inventory] } = await client.query("SELECT on_hand, reserved FROM commerce.inventory WHERE variant_id=$1 FOR UPDATE", [id]);
+      const { rows: [variant] } = await client.query(`
+        SELECT price_irr, compare_at_irr, active FROM commerce.variants WHERE id=$1 AND product_id=$2 FOR UPDATE
+      `, [id, product]);
+      if (!variant) missing();
+      if (stock < (inventory?.reserved ?? 0)) throw new CommerceError("RESERVED_STOCK");
+      before = { ...variant, on_hand: inventory?.on_hand ?? null };
+      await client.query(`
+        UPDATE commerce.variants SET sku=$1, attributes=$2, price_irr=$3, compare_at_irr=$4, active=$5 WHERE id=$6
+      `, [...values, id]);
+    } else {
+      const { rows: [row] } = await client.query(`
+        INSERT INTO commerce.variants (sku, attributes, price_irr, compare_at_irr, active, product_id, source_id)
+        VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING id
+      `, [...values, product, randomUUID()]);
+      id = row.id;
+    }
+    await client.query(`
+      INSERT INTO commerce.inventory (variant_id, on_hand) VALUES ($1,$2)
+      ON CONFLICT (variant_id) DO UPDATE SET on_hand=EXCLUDED.on_hand
+    `, [id, stock]);
+    await audit(client, actor, "variant", id, "save", {
+      before, after: { price_irr: price, compare_at_irr: compare, active: values[4], on_hand: stock },
+    });
+    return { id };
+  });
+}

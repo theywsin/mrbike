@@ -1,0 +1,100 @@
+/* Reference adaptations are credited in uiverse.css. */
+:root { --page: #fff; --panel: #fff; --field-border: #b7b7b0; }
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --page: #0a0a0a; --panel: #1d1d1d; --surface: #242424; --border: #414141;
+  --ink: #f7f7f5; --muted: #bebeba; --accent: #ff8478; --field-border: #777;
+}
+body { background: var(--page); }
+.store-header, .skip-link, .icon-button, .mobile-nav nav, .category-card, .product-card,
+.login-card, .store-check-icon { background: var(--panel); }
+.store-header .store-logo { background: #fff; border-radius: .5rem; }
+.account-form input, .account-form textarea, .catalog-filters input:not([type=checkbox]),
+.catalog-filters select, .variant-field select, .checkout-grid select {
+  background: var(--panel); color: var(--ink); border-color: var(--field-border);
+}
+.button-primary, .store-check input:checked + .store-check-icon { background-color: var(--color-brand-red); }
+.button-outline:hover { color: #080808; }
+[data-theme="dark"] .account-error { background: #422321; color: #ffb8af; }
+[data-theme="dark"] .preview-notice { background: #392b21; color: #f4d0a6; }
+[data-theme="dark"] .hero .store-glow { background-color: var(--color-brand-red); }
+
+.theme-toggle { width: 3rem; height: 2.75rem; display: grid; place-items: center; border-radius: .55rem; }
+.theme-sky { direction: ltr; position: relative; display: block; width: 3rem; height: 1.65rem; border-radius: 2rem; background: #7dc5ec; overflow: hidden; transition: background-color .25s; }
+.theme-orb { position: absolute; z-index: 1; width: 1.15rem; height: 1.15rem; left: .25rem; top: .25rem; border-radius: 50%; background: #ffcf52; transition: transform .25s, background-color .25s; }
+.theme-cloud, .theme-stars { position: absolute; color: #fff; line-height: 1; transition: opacity .2s; }
+.theme-cloud { right: .15rem; bottom: -.14rem; font-size: 1.3rem; }
+.theme-stars { left: .3rem; top: .29rem; opacity: 0; font-size: .75rem; }
+[data-theme="dark"] .theme-sky { background: #343c60; }
+[data-theme="dark"] .theme-orb { transform: translateX(1.35rem); background: #f1f0dc; box-shadow: inset -.2rem -.1rem #c0c3d4; }
+[data-theme="dark"] .theme-cloud { opacity: 0; }
+[data-theme="dark"] .theme-stars { opacity: 1; }
+
+.menu-bars { display: grid; justify-items: center; gap: .27rem; }
+.menu-bars i { width: 1.3rem; height: .14rem; border-radius: 1rem; background: currentColor; transition: transform .2s, opacity .2s; }
+html:has(.mobile-drawer[open]) { overflow: hidden; }
+.mobile-drawer {
+  position: fixed;
+  inset: 0 0 0 auto;
+  margin: 0;
+  width: min(84vw, 22rem);
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  border: 0;
+  color: var(--ink);
+  background: var(--panel);
+}
+.mobile-drawer[open] { animation: mobile-drawer-enter .23s ease-out both; }
+.mobile-drawer::backdrop { background: #0009; }
+.mobile-drawer-content { display: grid; align-content: start; min-height: 100%; padding: 1rem; }
+.mobile-drawer-heading { display: flex; justify-content: space-between; align-items: center; gap: .75rem; }
+.mobile-drawer-heading button { font-size: 1.5rem; }
+.mobile-drawer nav { display: grid; margin-block-start: 1rem; }
+.mobile-drawer nav a { padding: .8rem .35rem; border-block-end: 1px solid var(--border); }
+@keyframes mobile-drawer-enter { from { transform: translateX(100%); } to { transform: translateX(0); } }
+@media (prefers-reduced-motion: reduce) { .mobile-drawer[open] { animation: none; } }
+
+.mobile-dock { display: none; }
+@media (max-width: 767px) {
+  body { padding-bottom: calc(5.3rem + env(safe-area-inset-bottom)); }
+  .header-actions > a[aria-label="سبد خرید"], .header-actions > a[aria-label="حساب مشتری"], .header-actions > a[aria-label="جست‌وجوی محصولات"] { display: none; }
+  .mobile-dock {
+    position: fixed; z-index: 10; inset-inline: .75rem;
+    bottom: calc(.6rem + env(safe-area-inset-bottom));
+    display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: .25rem;
+    padding: .38rem; border: 1px solid var(--border); border-radius: 1.25rem;
+    background: var(--panel); box-shadow: 0 .35rem 1.55rem #08080828;
+  }
+  .mobile-dock a { min-height: 3.25rem; display: grid; align-content: center; justify-items: center; gap: .18rem; border-radius: .9rem; font-size: .74rem; color: var(--muted); }
+  .mobile-dock a[aria-current] { color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, var(--panel)); font-weight: 800; }
+}
+
+.brand-loading { display: grid; place-content: center; }
+.brand-loading-word { display: flex; gap: .3em; font: 900 clamp(2.4rem, 9vw, 5rem)/1 Arial, sans-serif; color: var(--ink); }
+.brand-loading-word span span { display: inline-block; animation: brand-letter 1.45s ease-in-out infinite both; animation-delay: calc(var(--letter) * 90ms); }
+.brand-loading-word > span:first-child { color: var(--accent); }
+@keyframes brand-letter {
+  0%, 74%, 100% { transform: translateY(0); opacity: 1; }
+  30% { transform: translateY(-.2em); opacity: .48; }
+}
+
+.otp-card { max-width: 25rem; padding: 2rem 1.4rem; margin-block: 1.5rem; box-shadow: 0 .6rem 2rem #08080813; }
+.otp-card h1 { text-align: center; font-size: 1.65rem; }
+.otp-card .account-intro { text-align: center; }
+.otp-card button[type=submit] { width: 100%; }
+.otp-slots { display: block; position: relative; }
+.otp-slots input { position: absolute; inset: 0; height: 100%; opacity: 0; cursor: text; }
+.otp-digits { display: grid; grid-template-columns: repeat(6,minmax(0,1fr)); gap: .32rem; pointer-events: none; }
+.otp-digits span { min-height: 3rem; display: grid; place-items: center; border: 1px solid var(--field-border); border-radius: .55rem; background: var(--surface); font-size: 1.15rem; }
+.otp-slots:focus-within [data-current="true"] { outline: 2px solid var(--accent); outline-offset: 1px; }
+@media (forced-colors: active) {
+  .otp-slots input { position: static; opacity: 1; }
+  .otp-digits { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .brand-loading-word span span { animation: none; }
+}
+
+[data-theme="dark"] .empty-cart-art { background: #0a0a0a; border-radius: 1rem; }
+[data-theme="dark"] .header-actions a[aria-label="سبد خرید"] { background: #0a0a0a; color: var(--ink); }
