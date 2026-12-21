@@ -16,7 +16,7 @@ export default function RootLayout({ children }) {
       <body>
         <a href="#main-content" className="skip-link">رفتن به محتوای اصلی</a>
         <Header />
-        <main id="main-content">{children}</main>
+        <main id="main-content" tabIndex={-1}>{children}</main>
         <Footer />
       </body>
     </html>

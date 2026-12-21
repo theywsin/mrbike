@@ -33,15 +33,17 @@ async function imageBody(request) {
 export async function POST(request) {
   return adminMutation(request, async (actor) => {
     const query = new URL(request.url).searchParams;
-    const id = uuid(query.get("product"));
-    const position = integer(query.get("position"), 99n);
+    const category = query.has("category");
+    const id = uuid(query.get(category ? "category" : "product"));
+    const position = category ? null : integer(query.get("position"), 99n);
+    const table = category ? "categories" : "products";
     const alt = text(query.get("alt"), 240, true);
     const action = query.get("action");
     if (!["upload", "remove"].includes(action)) invalid();
     const image = action === "upload" ? await imageBody(request) : null;
 
     return inTransaction(getDatabase(), async (client) => {
-      if (!(await client.query("SELECT id FROM commerce.products WHERE id=$1 FOR UPDATE", [id])).rowCount) missing();
+      if (!(await client.query(`SELECT id FROM commerce.${table} WHERE id=$1 FOR UPDATE`, [id])).rowCount) missing();
       if (image) {
         const directory = resolve(/* turbopackIgnore: true */ process.env.CATALOG_MEDIA_DIR ?? ".data/catalog-media");
         const temp = join(/* turbopackIgnore: true */ directory, `.${randomUUID()}.tmp`);
@@ -52,6 +54,10 @@ export async function POST(request) {
         } finally {
           await rm(/* turbopackIgnore: true */ temp, { force: true });
         }
+      }
+      if (category) {
+        await client.query("UPDATE commerce.categories SET image_key=$2, image_alt=$3 WHERE id=$1", [id, image?.key ?? null, image ? alt : ""]);
+      } else if (image) {
         await client.query(`
           INSERT INTO commerce.product_media (product_id, position, storage_key, alt_text) VALUES ($1,$2,$3,$4)
           ON CONFLICT (product_id, position) DO UPDATE SET storage_key=EXCLUDED.storage_key, alt_text=EXCLUDED.alt_text
@@ -59,7 +65,7 @@ export async function POST(request) {
       } else {
         await client.query("DELETE FROM commerce.product_media WHERE product_id=$1 AND position=$2", [id, position]);
       }
-      await audit(client, actor, "product", id, image ? "media_upload" : "media_remove", { position, key: image?.key });
+      await audit(client, actor, category ? "category" : "product", id, image ? "media_upload" : "media_remove", { position, key: image?.key });
       return {};
     });
   });

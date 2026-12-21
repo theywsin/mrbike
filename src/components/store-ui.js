@@ -30,9 +30,16 @@ export function Footer() {
           <p>دوچرخه، قطعات و تجهیزات دوچرخه‌سواری</p>
         </div>
         <nav aria-label="پیوندهای پایین صفحه">
+          <strong>دسترسی سریع</strong>
           <Link href="/shop">فروشگاه</Link>
           <Link href="/#categories">دسته‌بندی‌ها</Link>
+          <Link href="/#journal">مجله و آموزش</Link>
+        </nav>
+        <nav aria-label="خدمات مشتریان">
+          <strong>خدمات مشتریان</strong>
           <Link href="/guide">راهنمای خرید</Link>
+          <Link href="/account/orders">پیگیری سفارش</Link>
+          <Link href="/account">حساب کاربری</Link>
         </nav>
       </div>
     </footer>

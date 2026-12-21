@@ -1,3 +1,4 @@
+import "./product.css";
 import Link from "next/link";
 import { notFound, permanentRedirect } from "next/navigation";
 import { cache } from "react";
@@ -52,7 +53,7 @@ export default async function ProductPage({ params }) {
   const category = (await categories()).find((item) => item.slug === product.category);
   const specs = Object.entries(product.specs);
   return (
-    <div className="store-container page-shell">
+    <div className="store-container page-shell product-page">
       <nav className="breadcrumbs" aria-label="مسیر صفحه">
         <Link href="/">صفحهٔ اصلی</Link><Icon name="chevron" size={14} /><Link href="/shop">فروشگاه</Link>
         {category && <><Icon name="chevron" size={14} /><Link href={`/shop/${encodeURIComponent(category.slug)}`}>{category.name}</Link></>}
@@ -62,7 +63,7 @@ export default async function ProductPage({ params }) {
         dangerouslySetInnerHTML={{ __html: JSON.stringify(productSchema(product)).replaceAll("<", "\\u003c") }}
       />}
       <ProductDetail key={product.slug} product={product} />
-      {specs.length > 0 && <section className="specs"><h2>مشخصات محصول</h2><dl>{specs.map(([name, value]) => <div key={name}><dt>{name}</dt><dd dir="auto">{typeof value === "object" ? JSON.stringify(value) : String(value)}</dd></div>)}</dl></section>}
+      {specs.length > 0 && <section className="specs" id="product-specifications" aria-labelledby="product-spec-title"><h2 id="product-spec-title">مشخصات فنی</h2><dl>{specs.map(([name, value]) => <div key={name}><dt>{name}</dt><dd dir="auto">{typeof value === "object" ? JSON.stringify(value) : String(value)}</dd></div>)}</dl></section>}
     </div>
   );
 }

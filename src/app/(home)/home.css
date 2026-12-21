@@ -1,0 +1,61 @@
+.store-home .hero-inner { min-height: clamp(24rem, 42vw, 36rem); }
+.store-home .hero h1 { font-size: clamp(2.6rem, 7vw, 5.25rem); margin-block-end: .4rem; }
+.store-home .hero-title { font-size: clamp(1.45rem, 4vw, 2.95rem); }
+.store-home .hero-copy { padding-block-end: 4.5rem; }
+.store-home .hero .button { border-radius: 999px; }
+.store-home .home-content { position: relative; margin-block-start: -1.6rem; padding-block-end: 2rem; }
+.store-home .categories-section { background: var(--page); border-radius: 1.15rem; padding: 1rem; }
+.store-home .category-card, .store-home .product-card, .home-journal article { box-shadow: 0 5px 18px #0000000c; }
+.home-benefits, .home-newsletter {
+  background: #141414; color: white; border-radius: 1.15rem; margin-block-start: 2.5rem;
+  padding: clamp(1rem, 3vw, 2rem); display: grid; gap: 1.2rem;
+}
+.home-benefits {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  background: linear-gradient(270deg, #121212, #121212e8 65%, #12121299), url("/mrbike-hero.webp") left center / cover;
+}
+.home-benefits > div { display: grid; align-content: center; gap: .55rem; }
+.home-benefits > div:first-child { grid-column: 1 / -1; }
+.home-benefits svg { color: #ff7468; }
+.home-benefits h2, .home-newsletter h2 { font-size: clamp(1.35rem, 3vw, 1.95rem); font-weight: 850; }
+.home-benefits a, .home-journal a { display: inline-flex; gap: .35rem; align-items: center; font-weight: 700; }
+.home-journal { display: grid; gap: 1rem; }
+.home-journal article { border: 1px solid var(--border); border-radius: 1rem; overflow: hidden; background: var(--panel); }
+.home-journal-image { position: relative; aspect-ratio: 2 / 1; background: var(--surface); }
+.home-journal-image img { object-fit: cover; }
+.home-journal article:last-child img { object-position: 70% 65%; }
+.home-journal-copy { padding: 1rem; display: grid; gap: .6rem; }
+.home-journal-copy h3 { font-weight: 850; }
+.home-journal-copy p { color: var(--muted); line-height: 1.75; }
+.home-journal a { color: var(--accent); justify-self: start; }
+.home-newsletter form > div { display: flex; flex-wrap: wrap; gap: .5rem; }
+.home-newsletter input { flex: 1 1 12rem; min-width: 0; border-radius: .6rem; background: var(--panel); color: var(--ink); padding: .65rem; }
+.home-newsletter p { margin-block-start: .45rem; color: #ddd; }
+@media (min-width: 48rem) {
+  .home-journal { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .home-benefits { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  .home-benefits > div:first-child { grid-column: auto; }
+  .home-benefits > div + div { border-inline-start: 1px solid #ffffff36; padding-inline-start: .8rem; }
+  .home-newsletter { grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); align-items: center; }
+}
+body:has(.store-home) .store-footer { background: #141414; color: #fff; }
+body:has(.store-home) .store-footer p { color: #dedede; }
+body:has(.store-home) .store-footer nav strong { display: block; margin-block-end: .4rem; }
+@media (min-width: 48rem) {
+  body:has(.store-home) .footer-inner { display: grid; grid-template-columns: 2fr 1fr 1fr; }
+}
+
+.hero-slide-controls { display: flex; gap: .35rem; margin-block-start: .65rem; }
+.hero-slide-controls button { display: grid; place-items: center; width: 2rem; height: 2rem; }
+.hero-slide-controls button::before { content: ""; width: .55rem; height: .55rem; border-radius: 50%; background: #fff8; }
+.hero-slide-controls button[aria-pressed=true]::before { background: #ff7468; }
+.quick-search { position: relative; z-index: 1; margin-block-end: 1rem; padding: .65rem; border: 1px solid var(--border); border-radius: .85rem; background: var(--panel); }
+.quick-search form { display: flex; gap: .55rem; }
+.quick-search input { flex: 1; min-width: 0; border: 1px solid var(--field-border); border-radius: .55rem; padding: .55rem .65rem; }
+.quick-search button { gap: .35rem; }
+.quick-search ul { position: absolute; inset: 100% 0 auto; border: 1px solid var(--border); border-radius: .65rem; background: var(--panel); box-shadow: 0 10px 24px #0002; }
+.quick-search li a { display: flex; flex-wrap: wrap; gap: .45rem; padding: .7rem; }
+.quick-search li a:hover { background: var(--surface); }
+.quick-search small { color: var(--muted); }
+.home-brands { display: flex; flex-wrap: wrap; gap: .65rem; }
+.home-brands a { padding: .7rem 1rem; border: 1px solid var(--border); background: var(--panel); border-radius: .65rem; font-weight: 750; }

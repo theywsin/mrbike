@@ -1,17 +1,27 @@
+import Image from "next/image";
 import { requireAdmin } from "@/server/admin/access";
 import { taxonomy } from "@/server/admin/catalog";
 import AdminForm from "@/components/admin-form";
 
-function Fields({ item }) {
+function Fields({ item, categories }) {
   return <>
     <label>نام<input name="name" defaultValue={item?.name} maxLength={120} required /></label>
     <label>شناسه نشانی<input name="slug" dir="ltr" defaultValue={item?.slug} maxLength={120} required /></label>
+    {categories && <>
+      <label>دستهٔ والد<select name="parent_id" defaultValue={item?.parent_id ?? ""}>
+        <option value="">دستهٔ اصلی</option>
+        {categories.filter(({ id }) => id !== item?.id).map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
+      </select></label>
+      <label>ترتیب نمایش<input name="position" type="number" min={0} max={99999} defaultValue={item?.position ?? 0} required /></label>
+      <label>توضیحات<textarea name="description" rows={3} maxLength={1200} defaultValue={item?.description} /></label>
+    </>}
   </>;
 }
 
 export default async function TaxonomyPage() {
   await requireAdmin();
   const { categories, brands } = await taxonomy();
+  const names = new Map(categories.map(({ id, name }) => [id, name]));
   return <>
     <h1 className="page-title">دسته‌بندی‌ها و برندها</h1>
     <div className="admin-grid">
@@ -19,10 +29,22 @@ export default async function TaxonomyPage() {
         <section key={kind} className="account-panel">
           <h2>{label}</h2>
           {rows.map((item) => <details className="admin-details" key={item.id}>
-            <summary>{item.name}</summary>
-            <AdminForm entity="taxonomy" fixed={{ kind, id: item.id }}><Fields item={item} /></AdminForm>
+            <summary>{item.name}{item.parent_id && <> · والد: {names.get(item.parent_id)}</>}</summary>
+            <AdminForm entity="taxonomy" fixed={{ kind, id: item.id }}>
+              <Fields item={item} categories={kind === "category" ? categories : undefined} />
+            </AdminForm>
+            {kind === "category" && <>
+              {item.image_key && <Image src={`/api/media/${item.image_key}`} alt={item.image_alt || item.name} width={120} height={90} unoptimized />}
+              <AdminForm media fixed={{ category: item.id, action: "upload" }} label="ثبت تصویر دسته">
+                <label>تصویر دسته<input name="file" type="file" accept="image/png,image/jpeg,image/webp" required /></label>
+                <label>متن جایگزین تصویر<input name="alt" maxLength={240} defaultValue={item.image_alt} /></label>
+              </AdminForm>
+              {item.image_key && <AdminForm media fixed={{ category: item.id, action: "remove" }} label="برداشتن تصویر دسته" />}
+            </>}
           </details>)}
-          <AdminForm entity="taxonomy" fixed={{ kind }} label={`افزودن ${label}`}><Fields /></AdminForm>
+          <AdminForm entity="taxonomy" fixed={{ kind }} label={`افزودن ${label}`}>
+            <Fields categories={kind === "category" ? categories : undefined} />
+          </AdminForm>
         </section>)}
     </div>
   </>;

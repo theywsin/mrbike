@@ -10,8 +10,10 @@ const taxonomyTables = { category: "categories", brand: "brands" };
 
 export async function taxonomy() {
   const db = getDatabase();
-  const [categories, brands] = await Promise.all(Object.values(taxonomyTables).map((table) =>
-    db.query(`SELECT id, name, slug FROM commerce.${table} ORDER BY name, id`)));
+  const [categories, brands] = await Promise.all([
+    db.query("SELECT id, name, slug, parent_id, position, description, image_key, image_alt FROM commerce.categories ORDER BY position, name, id"),
+    db.query("SELECT id, name, slug FROM commerce.brands ORDER BY name, id"),
+  ]);
   return { categories: categories.rows, brands: brands.rows };
 }
 
@@ -43,11 +45,48 @@ export async function adminProduct(id) {
   return { ...product, variants: variants.rows, media: media.rows };
 }
 
+async function saveCategory(client, actor, input, [name, categorySlug]) {
+  const id = input.id ? uuid(input.id) : null;
+  await client.query("LOCK TABLE commerce.categories IN SHARE ROW EXCLUSIVE MODE");
+  const { rows: [previous] } = id ? await client.query(
+    "SELECT parent_id, description, position FROM commerce.categories WHERE id = $1", [id],
+  ) : { rows: [] };
+  if (id && !previous) missing();
+
+  const parent = input.parent_id === undefined ? previous?.parent_id ?? null : input.parent_id ? uuid(input.parent_id) : null;
+  const description = input.description === undefined ? previous?.description ?? "" : text(input.description, 1200, true);
+  const position = input.position === undefined ? previous?.position ?? 0 : integer(input.position, 99999n);
+  if (id && parent) {
+    const { rows: [tree] } = await client.query(`
+      WITH RECURSIVE ancestors(id, parent_id) AS (
+        SELECT id, parent_id FROM commerce.categories WHERE id = $1
+        UNION
+        SELECT c.id, c.parent_id FROM commerce.categories c JOIN ancestors a ON c.id = a.parent_id
+      )
+      SELECT EXISTS (SELECT 1 FROM ancestors WHERE id = $2) AS cycle
+    `, [parent, id]);
+    if (tree.cycle) throw new CommerceError("CATEGORY_CYCLE", 400);
+  }
+  const values = [name, categorySlug, parent, description, position];
+  const { rows: [row] } = id
+    ? await client.query(`
+      UPDATE commerce.categories SET name=$1, slug=$2, parent_id=$3, description=$4, position=$5
+      WHERE id=$6 RETURNING id
+    `, [...values, id])
+    : await client.query(`
+      INSERT INTO commerce.categories(name,slug,parent_id,description,position)
+      VALUES ($1,$2,$3,$4,$5) RETURNING id
+    `, values);
+  await audit(client, actor, "category", row.id, "save", { name, slug: categorySlug, parent, description, position });
+  return { id: row.id };
+}
+
 export function saveTaxonomy(actor, input) {
   const table = Object.hasOwn(taxonomyTables, input.kind) && taxonomyTables[input.kind];
   if (!table) invalid();
   const values = [text(input.name, 120), slug(input.slug)];
   return inTransaction(getDatabase(), async (client) => {
+    if (input.kind === "category") return saveCategory(client, actor, input, values);
     const { rows: [row] } = input.id ?
       await client.query(`UPDATE commerce.${table} SET name = $1, slug = $2 WHERE id = $3 RETURNING id`, [...values, uuid(input.id)]) :
       await client.query(`INSERT INTO commerce.${table} (name, slug) VALUES ($1, $2) RETURNING id`, values);

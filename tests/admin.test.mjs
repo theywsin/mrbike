@@ -132,9 +132,20 @@ test("admin role, catalog operations, audit and shipment tracking", { timeout: 9
   const mutate = (body, status = 200) => request("/api/admin", body, manager).then((response) => json(response, status));
   const category = await mutate({ entity: "taxonomy", kind: "category", name: "دوچرخه کوهستان", slug: "admin-bikes" });
   await mutate({ entity: "taxonomy", kind: "category", id: category.id, name: "دوچرخه آزمایشی", slug: "admin-bikes" });
+  const child = await mutate({ entity: "taxonomy", kind: "category", name: "زیردسته آزمایشی", slug: "admin-trail-category",
+    parent_id: category.id, position: "4", description: "راهنمای دسته آزمایشی" });
+  assert.equal((await mutate({ entity: "taxonomy", kind: "category", id: category.id, name: "دوچرخه آزمایشی",
+    slug: "admin-bikes", parent_id: child.id }, 400)).code, "CATEGORY_CYCLE");
+  const categoryUpload = await fetch(origin + `/api/admin/media?action=upload&category=${child.id}`, {
+    method: "POST", headers: { origin, cookie: manager, "Content-Type": "image/png" }, body: await readFile("public/mr-bike.png"),
+  });
+  await json(categoryUpload);
+  const categoryPage = await (await request("/shop/admin-trail-category")).text();
+  assert.match(categoryPage, /راهنمای دسته آزمایشی/);
+  assert.match(categoryPage, /\/api\/media\//);
   const brand = await mutate({ entity: "taxonomy", kind: "brand", name: "مستر بایک", slug: "sample-brand" });
   const productInput = { entity: "product", title: "دوچرخه پنل مدیریت", slug: "admin-trail",
-    category_id: category.id, brand_id: brand.id, specs: { model: "Trail" }, active: false };
+    category_id: child.id, brand_id: brand.id, specs: { model: "Trail" }, active: false };
   const product = await mutate(productInput);
   const variantInput = { entity: "variant", product_id: product.id, sku: "ADMIN-001", attributes: {},
     price_irr: "120000000", compare_at_irr: "", on_hand: "4", active: true };
@@ -143,6 +154,8 @@ test("admin role, catalog operations, audit and shipment tracking", { timeout: 9
   await mutate({ ...productInput, id: product.id, active: true });
   await mutate({ ...variantInput, id: variant.id, price_irr: "110000000", compare_at_irr: "120000000", on_hand: "3" });
   assert.match(await (await request("/product/admin-trail")).text(), /۱۱٬۰۰۰٬۰۰۰ تومان/);
+  assert.match(await (await request("/shop/admin-bikes")).text(), /دوچرخه پنل مدیریت/);
+  assert.match(await (await request("/search?q=ADMIN-001&minPrice=10000000&maxPrice=12000000")).text(), /دوچرخه پنل مدیریت/);
 
   await db.query("UPDATE commerce.inventory SET reserved=2 WHERE variant_id=$1", [variant.id]);
   assert.equal((await mutate({ ...variantInput, id: variant.id, on_hand: "1" }, 409)).code, "RESERVED_STOCK");

@@ -74,6 +74,7 @@ export async function cartLines(client, id, lock = false) {
   const { rows } = await client.query(`
     SELECT ci.variant_id AS id, ci.quantity, p.title, p.slug, v.sku, v.attributes,
            v.price_irr::text AS price, v.compare_at_irr::text AS compare_at,
+           (SELECT storage_key FROM commerce.product_media WHERE product_id = p.id ORDER BY position LIMIT 1) AS image,
            p.active AND v.active AS active, COALESCE(i.on_hand - i.reserved, 0) AS stock
     FROM commerce.cart_items ci JOIN commerce.variants v ON v.id = ci.variant_id
     JOIN commerce.products p ON p.id = v.product_id

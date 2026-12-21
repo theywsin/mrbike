@@ -10,7 +10,7 @@ export async function generateMetadata({ params }) {
   const { category } = await params;
   const item = (await categories()).find(({ slug }) => slug === category);
   if (!item) return { title: "دسته‌بندی" };
-  return { title: item.name, alternates: { canonical: `/shop/${encodeURIComponent(item.slug)}` } };
+  return { title: item.name, ...(item.description && { description: item.description }), alternates: { canonical: `/shop/${encodeURIComponent(item.slug)}` } };
 }
 
 export default async function CategoryPage({ params, searchParams }) {

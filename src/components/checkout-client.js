@@ -1,6 +1,8 @@
 "use client";
 
 import Link from "next/link";
+import Image from "next/image";
+import { Icon } from "./store-icon";
 import dynamic from "next/dynamic";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -63,6 +65,7 @@ export function CartView() {
   const [cart, setCart] = useState(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const changing = useRef(false);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -76,6 +79,8 @@ export function CartView() {
   }, []);
 
   async function change(variantId, quantity) {
+    if (changing.current) return;
+    changing.current = true;
     setBusy(true);
     setError("");
     try {
@@ -83,35 +88,63 @@ export function CartView() {
     } catch (error) {
       setError(statusText(error));
     } finally {
+      changing.current = false;
       setBusy(false);
     }
   }
 
+  const itemCount = cart?.lines.reduce((total, line) => total + line.quantity, 0) ?? 0;
+  const hasUnavailable = cart?.lines.some((line) => !line.active || line.stock < line.quantity);
+
   return <>
     {error && <p role="alert" className="account-error">{error}</p>}
     {!cart && !error && <p role="status" className="store-loading-status"><StoreProgress>در حال بارگیری سبد…</StoreProgress></p>}
-    {cart && !cart.lines.length && <div className="account-panel grid justify-items-center gap-4 py-8 text-center">
+    {cart && !cart.lines.length && <div className="account-panel cart-empty">
       <EmptyCartArt />
-      <p>سبد خرید خالی است.</p>
+      <h2>سبد خرید خالی است.</h2>
       <Link className="button button-primary" href="/shop">مشاهدهٔ فروشگاه</Link>
     </div>}
-    {cart?.lines.length > 0 && <div className="checkout-grid">
-      <ul className="account-list">{cart.lines.map((line) => <li className="account-panel" key={line.id}>
-        <h2><Link href={`/product/${encodeURIComponent(line.slug)}`}>{line.title}</Link></h2>
-        <p><bdi dir="ltr">{line.sku}</bdi> · {priceDisplay(line.price)}</p>
-        {(!line.active || line.stock < line.quantity) && <p className="out-of-stock">تعداد انتخابی قابل سفارش نیست.</p>}
-        <div className="account-actions">
-          <button type="button" className="button account-secondary" aria-label="کم کردن تعداد" disabled={busy || line.quantity < 2}
-            onClick={() => change(line.id, line.quantity - 1)}>−</button>
-          <bdi>{number(line.quantity)}</bdi>
-          <button type="button" className="button account-secondary" aria-label="زیاد کردن تعداد" disabled={busy || !line.active || line.quantity >= Math.min(line.stock, 99)}
-            onClick={() => change(line.id, line.quantity + 1)}>+</button>
-          <button type="button" className="account-text-button" disabled={busy} onClick={() => change(line.id, 0)}>حذف</button>
-        </div>
-      </li>)}</ul>
-      <aside className="account-panel">
-        <h2>خلاصهٔ سبد</h2><p>جمع کالاها {priceDisplay(cart.subtotal)}</p>
-        <Link className="button button-primary" href="/checkout">ادامه به تسویه‌حساب</Link>
+    {cart?.lines.length > 0 && <div className="checkout-grid cart-layout" aria-busy={busy}>
+      <section aria-labelledby="cart-items-title">
+        <h2 id="cart-items-title" className="cart-list-title">کالاهای سبد <span>{number(itemCount)} عدد</span></h2>
+        <ul className="cart-lines" role="list">{cart.lines.map((line) => {
+          const href = `/product/${encodeURIComponent(line.slug)}`;
+          const attributes = Object.entries(line.attributes ?? {}).map(([key, value]) => `${key}: ${String(value)}`).join("، ");
+          return <li className="cart-line" key={line.id}>
+            <Link href={href} className="cart-thumb" aria-label={line.title}>
+              {line.image ? <Image src={`/api/media/${line.image}`} alt="" width={100} height={100} unoptimized /> : <Icon name="bike" size={35} />}
+            </Link>
+            <div className="cart-line-info">
+              <h3><Link href={href}>{line.title}</Link></h3>
+              <p>{attributes && <>{attributes} · </>}<bdi>{line.sku}</bdi></p>
+              <p className="cart-unit-price">قیمت واحد {priceDisplay(line.price)}</p>
+              {(!line.active || line.stock < line.quantity) && <p className="out-of-stock">تعداد انتخابی قابل سفارش نیست.</p>}
+            </div>
+            <div className="cart-line-actions">
+              <div className="cart-quantity">
+                <button type="button" aria-label="زیاد کردن تعداد" disabled={busy || !line.active || line.quantity >= Math.min(line.stock, 99)}
+                  onClick={() => change(line.id, line.quantity + 1)}>+</button>
+                <output aria-label="تعداد" aria-live="polite">{number(line.quantity)}</output>
+                <button type="button" aria-label="کم کردن تعداد" disabled={busy || line.quantity < 2}
+                  onClick={() => change(line.id, line.quantity - 1)}>−</button>
+              </div>
+              <button type="button" className="cart-remove" disabled={busy} onClick={() => change(line.id, 0)}>حذف</button>
+            </div>
+            <strong className="cart-line-total">{priceDisplay(BigInt(line.price) * BigInt(line.quantity))}</strong>
+          </li>;
+        })}</ul>
+      </section>
+      <aside className="cart-summary" aria-labelledby="cart-summary-title">
+        <h2 id="cart-summary-title">خلاصهٔ سفارش</h2>
+        <dl>
+          <div><dt>تعداد کالا</dt><dd>{number(itemCount)} عدد</dd></div>
+          <div><dt>هزینهٔ ارسال</dt><dd>در تسویه‌حساب محاسبه می‌شود</dd></div>
+          <div className="cart-summary-total"><dt>جمع کالاها</dt><dd>{priceDisplay(cart.subtotal)}</dd></div>
+        </dl>
+        {busy || hasUnavailable
+          ? <button className="button button-primary" type="button" disabled>ادامه به تسویه‌حساب</button>
+          : <Link className="button button-primary" href="/checkout">ادامه به تسویه‌حساب <Icon name="arrow" size={18} /></Link>}
+        {hasUnavailable && <p className="out-of-stock">تعداد کالاهای ناموجود را اصلاح کنید یا آن‌ها را حذف کنید.</p>}
       </aside>
     </div>}
   </>;

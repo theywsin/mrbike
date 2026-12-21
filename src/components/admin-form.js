@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 
 const errors = {
+  CATEGORY_CYCLE: "یک دسته نمی‌تواند زیرمجموعهٔ خودش یا یکی از زیردسته‌هایش باشد.",
   INVALID_INPUT: "مقادیر فرم را بررسی کنید.",
   DUPLICATE: "این نشانی یا کد کالا قبلاً ثبت شده است.",
   RESERVED_STOCK: "موجودی کل نمی‌تواند کمتر از تعداد رزروشده باشد.",

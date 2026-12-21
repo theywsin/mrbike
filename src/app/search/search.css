@@ -1,0 +1,28 @@
+.search-page .search-intro {
+  position: relative; overflow: hidden; border-radius: 1.15rem; color: white;
+  padding: clamp(1.25rem, 5vw, 3.25rem); min-height: 10rem;
+  background: linear-gradient(270deg, #121212, #121212da 44%, #12121260), url("/mrbike-hero.webp") 28% center / cover;
+}
+.search-intro h1 { font-size: clamp(1.65rem, 5vw, 3.15rem); font-weight: 900; }
+.search-intro p { margin-block-start: .45rem; color: #eee; }
+.search-page .catalog-filters {
+  position: relative; margin: -.9rem .55rem 1rem; padding: 1rem; border-radius: 1rem;
+  grid-template-columns: repeat(2, minmax(0, 1fr)); background: var(--panel);
+  box-shadow: 0 7px 24px #00000012;
+}
+.search-page .catalog-filters .search-field { grid-column: 1 / -1; }
+.search-input-wrap { position: relative; display: block; }
+.search-input-wrap svg { position: absolute; inset-inline-start: .7rem; top: 50%; transform: translateY(-50%); pointer-events: none; color: var(--accent); }
+.search-page .search-input-wrap input { width: 100%; padding-inline-start: 2.45rem; }
+.search-page .catalog-filters button { grid-column: 1 / -1; }
+.search-chips { display: flex; flex-wrap: wrap; gap: .45rem; margin-block: 0 1rem; }
+.search-chips a { max-width: 100%; overflow-wrap: anywhere; border: 1px solid var(--border); background: var(--panel); border-radius: 99px; padding: .35rem .7rem; }
+.search-chips a:hover { border-color: var(--accent); color: var(--accent); }
+.search-page .catalog-results { flex-wrap: wrap; gap: .65rem; overflow-wrap: anywhere; }
+.search-empty { display: grid; justify-items: center; gap: .7rem; padding: clamp(1rem, 6vw, 3rem); text-align: center; }
+.search-empty svg { color: var(--accent); }
+.search-empty h2 { font-size: 1.2rem; font-weight: 800; }
+@media (min-width: 62rem) {
+  .search-page .catalog-filters { grid-template-columns: minmax(13rem, 2fr) repeat(3, minmax(0, 1fr)) auto auto; }
+  .search-page .catalog-filters .search-field, .search-page .catalog-filters button { grid-column: auto; }
+}
