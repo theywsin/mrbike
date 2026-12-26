@@ -23,6 +23,13 @@ export default async function ProductAdmin({ params }) {
         <AdminForm entity="product" fixed={{ id }} key={JSON.stringify(product)} label="ذخیره محصول"><ProductFields product={product} choices={choices} /></AdminForm>
       </section>
       <section className="account-panel">
+        <h2>پیشنهادهای منتخب صفحهٔ اصلی</h2>
+        <AdminForm entity="featured_product" fixed={{ id }} key={product.home_position ?? "none"} label="ذخیرهٔ جایگاه">
+          <label>جایگاه نمایش<input name="position" type="number" min={0} max={999} defaultValue={product.home_position ?? ""} /></label>
+          <p>عدد کوچک‌تر زودتر نمایش داده می‌شود. برای برداشتن محصول از پیشنهادها، مقدار را خالی بگذارید.</p>
+        </AdminForm>
+      </section>
+      <section className="account-panel">
         <h2>تصاویر محصول</h2>
         <ul className="admin-records">{product.media.map((image) => <li key={image.position}>
           <Image src={`/api/media/${image.storage_key}`} alt={image.alt_text} width={84} height={64} unoptimized />

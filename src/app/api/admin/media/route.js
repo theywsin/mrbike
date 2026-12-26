@@ -34,9 +34,10 @@ export async function POST(request) {
   return adminMutation(request, async (actor) => {
     const query = new URL(request.url).searchParams;
     const category = query.has("category");
-    const id = uuid(query.get(category ? "category" : "product"));
-    const position = category ? null : integer(query.get("position"), 99n);
-    const table = category ? "categories" : "products";
+    const campaign = query.has("campaign");
+    const id = uuid(query.get(campaign ? "campaign" : category ? "category" : "product"));
+    const position = category || campaign ? null : integer(query.get("position"), 99n);
+    const table = campaign ? "home_campaigns" : category ? "categories" : "products";
     const alt = text(query.get("alt"), 240, true);
     const action = query.get("action");
     if (!["upload", "remove"].includes(action)) invalid();
@@ -55,7 +56,9 @@ export async function POST(request) {
           await rm(/* turbopackIgnore: true */ temp, { force: true });
         }
       }
-      if (category) {
+      if (campaign) {
+        await client.query("UPDATE commerce.home_campaigns SET image_key=$2 WHERE id=$1", [id, image?.key ?? null]);
+      } else if (category) {
         await client.query("UPDATE commerce.categories SET image_key=$2, image_alt=$3 WHERE id=$1", [id, image?.key ?? null, image ? alt : ""]);
       } else if (image) {
         await client.query(`
@@ -65,7 +68,7 @@ export async function POST(request) {
       } else {
         await client.query("DELETE FROM commerce.product_media WHERE product_id=$1 AND position=$2", [id, position]);
       }
-      await audit(client, actor, category ? "category" : "product", id, image ? "media_upload" : "media_remove", { position, key: image?.key });
+      await audit(client, actor, campaign ? "campaign" : category ? "category" : "product", id, image ? "media_upload" : "media_remove", { position, key: image?.key });
       return {};
     });
   });

@@ -1,0 +1,98 @@
+/* The studio uses the original, offline-rendered bike and cassette.
+   An uploaded campaign always keeps its own photography and sizing. */
+.store-home .hero[data-scene] { touch-action: pan-y pinch-zoom; }
+.store-home .hero[data-scene] .hero-copy { min-width: 0; overflow-wrap: anywhere; }
+.store-home .hero[data-scene] .hero-slide-controls { flex-wrap: wrap; }
+.store-home .hero[data-scene="studio"] {
+  background: #101318;
+}
+.store-home .hero[data-scene="studio"]::before {
+  background: radial-gradient(ellipse at 42% 52%, #56616d, #272c35 44%, #11141a 72%);
+}
+.store-home .hero[data-scene="studio"]::after { background: none; }
+.hero-stage {
+  display: grid;
+  place-items: center;
+  position: relative;
+  height: clamp(11rem, 55vw, 15rem);
+  margin: .15rem 0 .85rem;
+  isolation: isolate;
+  perspective: 80rem;
+}
+.hero-stage::after {
+  content: "";
+  position: absolute;
+  bottom: -3%;
+  left: 9%;
+  width: 76%;
+  height: 9%;
+  background: radial-gradient(ellipse closest-side, #020307b5, transparent);
+  transform: rotate(-3deg);
+  z-index: -1;
+}
+.studio-arcs {
+  position: absolute;
+  height: 90%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  border: 1px solid #ffffff36;
+  background: linear-gradient(145deg, #ed4936 8%, #a6221c 53%, #77111126 85%);
+  box-shadow: 0 0 0 1.15rem #11141a12, 0 0 0 calc(1.15rem + 1px) #ffffff12,
+    0 0 0 2.75rem #11141a0a, 0 0 0 calc(2.75rem + 1px) #ffffff0f;
+  transform: rotate(-12deg) rotateY(-29deg);
+  z-index: -1;
+}
+.studio-arcs::before {
+  content: "";
+  position: absolute;
+  inset: -4px;
+  border-radius: inherit;
+  background: repeating-conic-gradient(#ffffff6b 0 .45deg, transparent .45deg 5deg);
+  mask-image: radial-gradient(transparent 68%, black 68%);
+  -webkit-mask-image: radial-gradient(transparent 68%, black 68%);
+}
+.hero-stage .studio-model {
+  position: absolute;
+  height: 100%; width: 100%;
+  object-fit: contain;
+  filter: drop-shadow(0 .55rem .4rem #03060a4d);
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .hero-stage .studio-model, .studio-arcs { transition: transform .45s ease-out; }
+  .hero-stage:hover .studio-model { transform: translateZ(2.5rem) translateY(-1.5%); }
+  .hero-stage:hover .studio-arcs { transform: rotate(-9deg) rotateY(-32deg); }
+}
+@media (max-width: 47.99rem) {
+  .store-home .hero[data-scene] .hero-inner { position: relative; }
+  .store-home .hero[data-scene] .hero-copy { width: 100%; padding: 1rem 0 3.2rem; }
+  .store-home .hero[data-scene] .hero-brand { min-height: 2.75rem; font-size: .79rem; }
+  .store-home .hero[data-scene] .hero-title { margin: .15rem 0; font-size: clamp(1.65rem, 7.6vw, 2.6rem); }
+  .store-home .hero[data-scene] .hero-title span { display: inline; }
+  .store-home .hero[data-scene] .hero-description { margin: .4rem 0; max-width: none; font-size: .88rem; }
+  .store-home .hero[data-scene] .hero-actions { display: flex; justify-content: center; gap: .55rem 1.2rem; }
+  .store-home .hero[data-scene] .hero-actions .button { padding-inline: 1.15rem; }
+  .store-home .hero[data-scene] .hero-slide-controls {
+    position: absolute; inset: .95rem auto auto 0; margin: 0; max-width: 45%;
+  }
+  .store-home .hero[data-scene] .hero-slide-controls button::before { width: 1.1rem; height: .27rem; }
+  .store-home .hero[data-scene] .hero-slide-controls button[aria-pressed=true]::before { width: 2rem; }
+  .store-home .hero[data-scene="studio"] .hero-message { text-align: center; }
+  .store-home .hero[data-scene="photo"] .hero-actions { justify-content: flex-start; margin-block-start: 1.5rem; }
+  .store-home .hero[data-scene="photo"] .hero-inner { min-height: clamp(24rem, 106vw, 29rem); }
+  .store-home .hero[data-scene="photo"] .hero-slide-controls { position: static; max-width: 100%; margin-top: 1rem; }
+}
+@media (max-width: 23rem) {
+  .store-home .hero[data-scene] .hero-brand { font-size: .72rem; gap: .3rem; }
+  .store-home .hero[data-scene] .hero-brand::before { width: .9rem; }
+  .store-home .hero[data-scene] .hero-actions { gap: .5rem; }
+  .store-home .hero[data-scene] .hero-actions .button { padding-inline: .8rem; }
+  .store-home .hero[data-scene] .hero-slide-controls { max-width: 8.25rem; }
+}
+@media (min-width: 48rem) {
+  .store-home .hero[data-scene="studio"]::before {
+    background: radial-gradient(ellipse 52% 102% at 24% 50%, #505965, #212731 50%, #12161d 82%, #0e1116);
+  }
+  .store-home .hero[data-scene="studio"] .hero-copy { width: 49%; padding-block: 3.25rem 4rem; }
+  .store-home .hero[data-scene="studio"] .hero-title { font-size: clamp(2.2rem,4.35vw,4rem); }
+  .hero-stage { position: absolute; inset: 3% auto auto 1%; width: 50%; height: 88%; margin: 0; }
+}

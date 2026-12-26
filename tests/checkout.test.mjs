@@ -72,7 +72,7 @@ test("checkout, last-unit concurrency and payment reconciliation through Postgre
   server = spawn(process.execPath, ["--import", pathToFileURL(resolve("tests/support/melipayamak-transport.mjs")).href,
     "node_modules/next/dist/bin/next", "start", "-H", "127.0.0.1", "-p", String(port)], {
     env: { ...env, BETTER_AUTH_URL: origin, BETTER_AUTH_SECRET: randomBytes(32).toString("base64url"),
-      PAYMENT_PROVIDER: "sandbox", MELIPAYAMAK_API_TOKEN: "integration-test-token", MELIPAYAMAK_PATTERN_ID: "91",
+      PAYMENT_PROVIDER: "sandbox", CHECKOUT_TAX_BPS: "1000", MELIPAYAMAK_API_TOKEN: "integration-test-token", MELIPAYAMAK_PATTERN_ID: "91",
       MOCK_SMS_URL: `http://127.0.0.1:${mockSms.address().port}/`, NEXT_TELEMETRY_DISABLED: "1" },
     stdio: ["ignore", "pipe", "pipe"],
   });
@@ -123,18 +123,49 @@ test("checkout, last-unit concurrency and payment reconciliation through Postgre
   }
 
   const guestResponse = await cart(bike, 1);
-  assert.equal((await json(guestResponse)).lines.length, 1);
+  const initialCart = await json(guestResponse);
+  assert.equal(initialCart.lines.length, 1);
+  assert.ok(initialCart.complements.some(({ slug }) => slug === "sample-helmet"));
   const guest = cookiePart(guestResponse, "mrbike_cart=");
   assert.ok(guest);
   assert.equal((await cart(bike, 1, guest)).status, 409);
   assert.equal((await checkout({ action: "quote" }, guest)).status, 401);
+  const swap = (replacementId) => request("/api/cart", { action: "swap", variantId: bike, replacementId }, guest);
+  assert.equal((await swap(helmet)).status, 400);
+  const large = variants["SAMPLE-MTB-L"];
+  assert.equal((await swap(large)).status, 409);
+  assert.equal((await json(await request("/api/cart", null, guest))).lines[0].id, bike);
+  await db.query("UPDATE commerce.inventory SET on_hand = 1 WHERE variant_id = $1", [large]);
+  assert.equal((await json(await swap(large))).lines[0].id, large);
+  assert.equal((await json(await request("/api/cart", {
+    action: "swap", variantId: large, replacementId: bike,
+  }, guest))).lines[0].id, bike);
+
+  const csrf = await fetch(origin + "/api/cart", {
+    method: "POST", headers: { origin: "https://example.invalid", "Content-Type": "application/json", cookie: guest },
+    body: JSON.stringify({ action: "coupon", coupon: "TEST10", shipping: "pickup" }),
+  });
+  assert.equal(csrf.status, 403);
+  await db.query("INSERT INTO commerce.coupons (code,kind,value) VALUES ('TEST10','percent',10)");
+  const applyCoupon = (coupon, cookie) => request("/api/cart", { action: "coupon", coupon, shipping: "pickup" }, cookie);
+  assert.equal((await applyCoupon("MISSING", guest)).status, 409);
+  const discounted = await json(await applyCoupon("test10", guest));
+  assert.equal(discounted.shipping, "0");
+  assert.equal(BigInt(discounted.discount), BigInt(discounted.subtotal) / 10n);
+  assert.equal(BigInt(discounted.total), BigInt(discounted.subtotal) - BigInt(discounted.discount) + BigInt(discounted.tax));
 
   const one = await login("09121114411");
   const two = await login("09121114412");
   const firstAddress = await address(one);
   const secondAddress = await address(two);
   const merged = await request("/api/cart", null, `${one}; ${guest}`);
-  assert.equal((await json(merged)).lines[0].quantity, 1);
+  const mergedCart = await json(merged);
+  assert.equal(mergedCart.lines[0].quantity, 1);
+  assert.equal(mergedCart.couponCode, "TEST10");
+  const discountedQuote = await offer(one, firstAddress);
+  const net = BigInt(discountedQuote.subtotal) - BigInt(discountedQuote.discount);
+  assert.equal(BigInt(discountedQuote.tax), (net + 5n) / 10n);
+  assert.equal(BigInt(discountedQuote.total), net + BigInt(discountedQuote.shipping) + BigInt(discountedQuote.tax));
   assert.equal(cookiePart(merged, "mrbike_cart="), "mrbike_cart=");
   assert.equal((await json(await request("/api/cart", null, guest))).lines.length, 0);
   assert.equal((await cart(bike, 1, two)).status, 200);
@@ -146,6 +177,7 @@ test("checkout, last-unit concurrency and payment reconciliation through Postgre
   assert.deepEqual(await stock(bike), { on_hand: 1, reserved: 0 });
   assert.equal((await checkout({ action: "quote", addressId: secondAddress, shipping: "standard" }, one)).status, 404);
 
+  await json(await applyCoupon("TEST10", two));
   const [quoteOne, quoteTwo] = await Promise.all([offer(one, firstAddress), offer(two, secondAddress)]);
   const keyOne = randomUUID(), keyTwo = randomUUID();
   const candidates = [
@@ -158,7 +190,14 @@ test("checkout, last-unit concurrency and payment reconciliation through Postgre
   const winner = candidates[index], loser = candidates[1 - index];
   const createdOrder = await json(concurrent[index]);
   const original = createdOrder.paymentUrl.split("/").at(-1);
-  assert.equal((await json(await place(winner.quote, winner.cookie, winner.address, winner.key))).orderId, createdOrder.orderId);
+  const retries = await Promise.all([place(winner.quote, winner.cookie, winner.address, winner.key),
+    place(winner.quote, winner.cookie, winner.address, winner.key)]);
+  for (const retry of retries) assert.equal((await json(retry)).orderId, createdOrder.orderId);
+  const { rows: [invoice] } = await db.query(`
+    SELECT coupon_code, total_irr, tax_irr, discount_irr FROM commerce.orders WHERE id = $1
+  `, [createdOrder.orderId]);
+  assert.deepEqual(invoice, { coupon_code: "TEST10", total_irr: winner.quote.total,
+    tax_irr: winner.quote.tax, discount_irr: winner.quote.discount });
   assert.deepEqual(await stock(bike), { on_hand: 1, reserved: 1 });
   assert.equal((await sandbox(original, "paid", loser.cookie)).status, 404);
 

@@ -9,6 +9,7 @@ const pages = [
   ["/account/orders", "cart", "سفارش‌های من"],
   ["/account/addresses", "pin", "نشانی‌های من"],
   ["/account/profile", "user", "پروفایل کاربری"],
+  ["/account/sessions", "clock", "نشست‌های فعال"],
   ["/guide", "headset", "راهنمای خرید"],
 ];
 

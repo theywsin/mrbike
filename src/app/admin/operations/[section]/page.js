@@ -15,7 +15,7 @@ function cells(section, row) {
       <Link key="product" href={`/admin/catalog/${row.target}`}>{row.title}</Link>, <bdi key="sku">{row.sku}</bdi>,
       numbers.format(row.on_hand), numbers.format(row.reserved), numbers.format(row.available),
     ];
-    case "customers": return [row.name, <bdi key="phone">{row.phone}</bdi>, numbers.format(row.orders), orderDate(row.joined)];
+    case "customers": return [row.name, <bdi dir="ltr" key="phone">{row.phone}</bdi>, numbers.format(row.orders), orderDate(row.joined)];
     case "payments": return [
       <Link key="order" href={`/admin/orders/${row.target}`}>{row.provider}</Link>, priceDisplay(row.amount_irr),
       paymentStatus[row.status], <bdi key="reference">{row.reference || "—"}</bdi>, orderDate(row.created_at),
@@ -44,7 +44,7 @@ export default async function OperationsPage({ params, searchParams }) {
       </form>
       {rows.length ? <div className="manager-table"><table>
         <thead><tr>{config.columns.map((column) => <th key={column} scope="col">{column}</th>)}</tr></thead>
-        <tbody>{rows.map((row) => <tr key={row.id}>{cells(section, row).map((cell, index) => <td key={config.columns[index]}>{cell}</td>)}</tr>)}</tbody>
+        <tbody>{rows.map((row) => <tr key={row.id}>{cells(section, row).map((cell, index) => <td key={config.columns[index]} data-label={config.columns[index]}><span>{cell}</span></td>)}</tr>)}</tbody>
       </table></div> : <p className="empty-message">رکوردی یافت نشد.</p>}
       {(page > 1 || (more && page < 10000)) && <nav className="pagination" aria-label="صفحات نتایج">
         {page > 1 && <Link href={href(page - 1)}>قبلی</Link>}

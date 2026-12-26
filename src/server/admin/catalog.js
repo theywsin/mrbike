@@ -11,7 +11,7 @@ const taxonomyTables = { category: "categories", brand: "brands" };
 export async function taxonomy() {
   const db = getDatabase();
   const [categories, brands] = await Promise.all([
-    db.query("SELECT id, name, slug, parent_id, position, description, image_key, image_alt FROM commerce.categories ORDER BY position, name, id"),
+    db.query("SELECT id, name, slug, parent_id, position, description, image_key, image_alt, filter_keys, seo_title, seo_description FROM commerce.categories ORDER BY position, name, id"),
     db.query("SELECT id, name, slug FROM commerce.brands ORDER BY name, id"),
   ]);
   return { categories: categories.rows, brands: brands.rows };
@@ -49,7 +49,7 @@ async function saveCategory(client, actor, input, [name, categorySlug]) {
   const id = input.id ? uuid(input.id) : null;
   await client.query("LOCK TABLE commerce.categories IN SHARE ROW EXCLUSIVE MODE");
   const { rows: [previous] } = id ? await client.query(
-    "SELECT parent_id, description, position FROM commerce.categories WHERE id = $1", [id],
+    "SELECT parent_id, description, position, filter_keys, seo_title, seo_description FROM commerce.categories WHERE id = $1", [id],
   ) : { rows: [] };
   if (id && !previous) missing();
 
@@ -67,17 +67,22 @@ async function saveCategory(client, actor, input, [name, categorySlug]) {
     `, [parent, id]);
     if (tree.cycle) throw new CommerceError("CATEGORY_CYCLE", 400);
   }
-  const values = [name, categorySlug, parent, description, position];
+  const filterKeys = input.filter_keys === undefined ? previous?.filter_keys ?? [] :
+    [...new Set(text(input.filter_keys, 520, true).split(/[,،\n]/).map((key) => key.trim()).filter(Boolean))];
+  if (filterKeys.length > 8 || filterKeys.some((key) => key.length > 60)) invalid();
+  const seoTitle = input.seo_title === undefined ? previous?.seo_title ?? "" : text(input.seo_title, 70, true);
+  const seoDescription = input.seo_description === undefined ? previous?.seo_description ?? "" : text(input.seo_description, 180, true);
+  const values = [name, categorySlug, parent, description, position, filterKeys, seoTitle, seoDescription];
   const { rows: [row] } = id
     ? await client.query(`
-      UPDATE commerce.categories SET name=$1, slug=$2, parent_id=$3, description=$4, position=$5
-      WHERE id=$6 RETURNING id
+      UPDATE commerce.categories SET name=$1, slug=$2, parent_id=$3, description=$4, position=$5, filter_keys=$6, seo_title=$7, seo_description=$8
+      WHERE id=$9 RETURNING id
     `, [...values, id])
     : await client.query(`
-      INSERT INTO commerce.categories(name,slug,parent_id,description,position)
-      VALUES ($1,$2,$3,$4,$5) RETURNING id
+      INSERT INTO commerce.categories(name,slug,parent_id,description,position,filter_keys,seo_title,seo_description)
+      VALUES ($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id
     `, values);
-  await audit(client, actor, "category", row.id, "save", { name, slug: categorySlug, parent, description, position });
+  await audit(client, actor, "category", row.id, "save", { name, slug: categorySlug, parent, description, position, filterKeys, seoTitle, seoDescription });
   return { id: row.id };
 }
 
@@ -101,6 +106,8 @@ export function saveProduct(actor, input) {
     text(input.title, 180), slug(input.slug), uuid(input.category_id),
     input.brand_id ? uuid(input.brand_id) : null, text(input.description, 2500, true),
     objectField(input.specs), bool(input.active),
+    input.warranty_text === undefined ? null : text(input.warranty_text, 1200, true),
+    input.return_policy_text === undefined ? null : text(input.return_policy_text, 1200, true),
   ];
   return inTransaction(getDatabase(), async (client) => {
     let product;
@@ -110,7 +117,9 @@ export function saveProduct(actor, input) {
       if (!previous) missing();
       ({ rows: [product] } = await client.query(`
         UPDATE commerce.products SET title=$1, slug=$2, category_id=$3, brand_id=$4,
-          description=$5, specs=$6, active=$7 WHERE id=$8 RETURNING id
+          description=$5, specs=$6, active=$7, warranty_text=coalesce($8, warranty_text),
+          return_policy_text=coalesce($9, return_policy_text) WHERE id=$10
+        RETURNING id, warranty_text, return_policy_text
       `, [...values, id]));
       if (previous.slug !== values[1]) {
         await client.query(`
@@ -120,11 +129,14 @@ export function saveProduct(actor, input) {
       }
     } else {
       ({ rows: [product] } = await client.query(`
-        INSERT INTO commerce.products (title, slug, category_id, brand_id, description, specs, active, source, source_id)
-        VALUES ($1,$2,$3,$4,$5,$6,$7,'admin',$8) RETURNING id
+        INSERT INTO commerce.products (title, slug, category_id, brand_id, description, specs, active, warranty_text, return_policy_text, source, source_id)
+        VALUES ($1,$2,$3,$4,$5,$6,$7,coalesce($8, ''),coalesce($9, ''),'admin',$10)
+        RETURNING id, warranty_text, return_policy_text
       `, [...values, randomUUID()]));
     }
-    await audit(client, actor, "product", product.id, "save", { slug: values[1], active: values[6] });
+    await audit(client, actor, "product", product.id, "save", {
+      slug: values[1], active: values[6], warrantyText: product.warranty_text, returnPolicyText: product.return_policy_text,
+    });
     return { id: product.id };
   });
 }

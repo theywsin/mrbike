@@ -1,5 +1,7 @@
 import "server-only";
 import { getDatabase } from "./db";
+import { correctSearchTerm } from "./search-correction.mjs";
+import { normalizeSearchText, normalizedSearchSql } from "./search-normalization.mjs";
 
 const preview = process.env.CATALOG_DEMO === "1";
 const pageSize = 12;
@@ -47,25 +49,34 @@ async function isDemo() {
   return !rows[0].present;
 }
 
-export async function categories() {
+export async function categories({ withCover = false } = {}) {
   if (await isDemo()) return demoCategories;
-  const { rows } = await getDatabase().query("SELECT c.slug, c.name, c.description, c.image_key, c.image_alt, parent.slug AS parent_slug FROM commerce.categories c LEFT JOIN commerce.categories parent ON parent.id = c.parent_id ORDER BY c.position, c.name, c.id");
+  const { rows } = await getDatabase().query(`SELECT c.slug, c.name, c.description, c.seo_title, c.seo_description, c.filter_keys, ${withCover ? `coalesce(c.image_key, (
+    SELECT media.storage_key FROM commerce.products product
+    JOIN commerce.product_media media ON media.product_id = product.id
+    WHERE product.category_id = c.id AND product.active AND product.source IS DISTINCT FROM 'mrbike-sample'
+    ORDER BY product.created_at DESC, product.id, media.position LIMIT 1
+  ))` : "c.image_key"} AS image_key, c.image_alt, parent.slug AS parent_slug FROM commerce.categories c LEFT JOIN commerce.categories parent ON parent.id = c.parent_id ORDER BY c.position, c.name, c.id`);
   return rows.map((item) => ({ ...item, art: demoCategories.find(({ slug }) => slug === item.slug)?.art }));
 }
 
-export async function brands() {
+export async function brands({ storefrontOnly = false } = {}) {
   if (await isDemo()) return [{ slug: "demo", name: "نمونه" }];
-  return (await getDatabase().query("SELECT slug, name FROM commerce.brands ORDER BY name")).rows;
+  return (await getDatabase().query(`SELECT slug, name FROM commerce.brands b
+    WHERE NOT $1::boolean OR EXISTS (
+      SELECT 1 FROM commerce.products p WHERE p.brand_id = b.id AND p.active
+        AND p.source IS DISTINCT FROM 'mrbike-sample'
+    ) ORDER BY name`, [storefrontOnly])).rows;
 }
 
 export async function searchCatalog(input = {}) {
-  const { q = "", category = "", brand = "", available = false, discounted = false, sort = "latest", page = 1, min = null, max = null, size = "", color = "" } = input;
+  const { q = "", category = "", brand = "", available = false, discounted = false, sort = "latest", page = 1, min = null, max = null, size = "", color = "", attributes = {}, minRating = null } = input;
+  const term = normalizeSearchText(q);
   if (await isDemo()) {
-    const term = q.toLocaleLowerCase("fa");
     const results = demoProducts.filter((item) =>
-      sort !== "best-selling" && !size && !color &&
+      sort !== "best-selling" && minRating === null && !size && !color && Object.keys(attributes).length === 0 &&
       (min === null || BigInt(item.price) >= BigInt(min)) && (max === null || BigInt(item.price) <= BigInt(max)) &&
-      (!term || `${item.title} ${item.model} ${item.brand}`.toLocaleLowerCase("fa").includes(term)) &&
+      (!term || normalizeSearchText(`${item.title} ${item.model} ${item.brand}`).includes(term)) &&
       (!category || item.category === category) && (!brand || item.brand_slug === brand) &&
       (!available || item.available) && (!discounted || item.compare_at));
     if (sort === "price-up") results.sort((a, b) => Number(a.price) - Number(b.price));
@@ -73,7 +84,9 @@ export async function searchCatalog(input = {}) {
     return { products: results.slice((page - 1) * pageSize, page * pageSize), pages: Math.max(1, Math.ceil(results.length / pageSize)), total: results.length, demo: true };
   }
   const sales = sort === "best-selling";
-  const order = sales ? "sales.quantity DESC, p.created_at DESC" : sort === "price-up" ? "v.price_irr ASC NULLS LAST" :
+  const popularity = sort === "popular";
+  const needsRatings = popularity || minRating !== null;
+  const order = popularity ? "ratings.review_count DESC, ratings.average DESC NULLS LAST, p.created_at DESC" : sales ? "sales.quantity DESC, p.created_at DESC" : sort === "price-up" ? "v.price_irr ASC NULLS LAST" :
     sort === "price-down" ? "v.price_irr DESC NULLS LAST" : "p.created_at DESC";
   const { rows: [result] } = await getDatabase().query(`
     WITH RECURSIVE category_tree(id) AS (
@@ -81,13 +94,23 @@ export async function searchCatalog(input = {}) {
       UNION
       SELECT child.id FROM commerce.categories child JOIN category_tree parent ON child.parent_id = parent.id
     ), filtered AS (
-      SELECT ${cardFields(true)}, row_number() OVER (ORDER BY ${order}, p.id) AS position
+      SELECT ${cardFields(true)}${popularity ? ", ratings.review_count::int AS review_count, ratings.average::float AS average_rating" : ""},
+        row_number() OVER (ORDER BY ${order}, p.id) AS position
       ${productTables(`AND (NOT $7 OR variant.compare_at_irr IS NOT NULL)
         AND ($8::bigint IS NULL OR variant.price_irr >= $8)
         AND ($9::bigint IS NULL OR variant.price_irr <= $9)
         AND ($10 = '' OR lower(coalesce(variant.attributes->>'سایز', variant.attributes->>'size', '')) = lower($10))
         AND ($11 = '' OR lower(coalesce(variant.attributes->>'رنگ', variant.attributes->>'color', '')) = lower($11))
+        AND NOT EXISTS (
+          SELECT 1 FROM jsonb_each_text($12::jsonb) facet
+          WHERE variant.attributes->>facet.key IS DISTINCT FROM facet.value
+        )
         AND (NOT $4 OR i.on_hand > i.reserved)`)}
+      ${needsRatings ? `LEFT JOIN LATERAL (
+        SELECT count(*) AS review_count, avg(f.rating) AS average
+        FROM commerce.product_feedback f
+        WHERE f.product_id = p.id AND f.kind = 'review' AND f.status = 'published'
+      ) ratings ON true` : ""}
       ${sales ? `JOIN LATERAL (
         SELECT sum(oi.quantity) AS quantity
         FROM commerce.variants sv
@@ -95,17 +118,35 @@ export async function searchCatalog(input = {}) {
         JOIN commerce.orders o ON o.id = oi.order_id AND o.status = 'paid'
         WHERE sv.product_id = p.id
       ) sales ON sales.quantity > 0` : ""}
-      WHERE p.active AND ($1 = '' OR strpos(lower(concat_ws(' ', p.title, p.specs->>'model', b.name)), lower($1)) > 0
-        OR EXISTS (SELECT 1 FROM commerce.variants sv WHERE sv.product_id = p.id AND sv.active AND strpos(lower(sv.sku), lower($1)) > 0))
+      WHERE p.active AND (NOT $14::boolean OR p.source IS DISTINCT FROM 'mrbike-sample')
+        AND ($13::int IS NULL${needsRatings ? " OR ratings.average >= $13" : ""})
+        AND ($1 = '' OR strpos(${normalizedSearchSql("concat_ws(' ', p.title, p.specs->>'model', b.name)")}, $1) > 0
+        OR EXISTS (SELECT 1 FROM commerce.variants sv WHERE sv.product_id = p.id AND sv.active AND strpos(${normalizedSearchSql("sv.sku")}, $1) > 0))
         AND ($2 = '' OR c.id IN (SELECT id FROM category_tree)) AND ($3 = '' OR b.slug = $3)
-        AND (v.price_irr IS NOT NULL OR (NOT $4 AND NOT $7 AND $8 IS NULL AND $9 IS NULL AND $10 = '' AND $11 = ''))
+        AND (v.price_irr IS NOT NULL OR (NOT $4 AND NOT $7 AND $8 IS NULL AND $9 IS NULL AND $10 = '' AND $11 = '' AND $12::jsonb = '{}'::jsonb))
     )
     SELECT (SELECT count(*)::int FROM filtered) AS total,
       COALESCE((SELECT json_agg(items ORDER BY position) FROM (
         SELECT * FROM filtered ORDER BY position LIMIT $5 OFFSET $6
       ) items), '[]'::json) AS products
-  `, [q, category, brand, available, pageSize, (page - 1) * pageSize, discounted, min, max, size, color]);
+  `, [term, category, brand, available, pageSize, (page - 1) * pageSize, discounted, min, max, size, color, JSON.stringify(attributes), minRating, input.storefrontOnly ?? false]);
   return { products: result.products, total: result.total, pages: Math.max(1, Math.ceil(result.total / pageSize)), demo: false };
+}
+
+export async function catalogCorrection(input, result) {
+  const term = normalizeSearchText(input.q ?? "");
+  if (!term || result.total || (input.page ?? 1) !== 1 || !/[\p{L}\p{M}]{3}/u.test(term)) return null;
+  const labels = result.demo ? demoProducts.map((item) => `${item.title} ${item.model} ${item.brand}`) :
+    (await getDatabase().query(`
+      SELECT concat_ws(' ', p.title, p.specs->>'model', b.name) AS label
+      FROM commerce.products p LEFT JOIN commerce.brands b ON b.id = p.brand_id
+      WHERE p.active
+      ORDER BY p.created_at DESC, p.id LIMIT 5000
+    `)).rows.map(({ label }) => label);
+  const corrected = correctSearchTerm(term, labels);
+  if (!corrected) return null;
+  const verified = await searchCatalog({ ...input, q: corrected, page: 1 });
+  return verified.total > 0 ? corrected : null;
 }
 
 export async function productBySlug(slug) {
@@ -122,7 +163,7 @@ export async function productBySlug(slug) {
     };
   }
   const { rows } = await getDatabase().query(`
-    SELECT ${cardFields()}, p.description, p.specs,
+    SELECT ${cardFields()}, p.description, p.specs, p.warranty_text, p.return_policy_text,
       COALESCE((SELECT json_agg(json_build_object('key', storage_key, 'alt', alt_text) ORDER BY position)
                 FROM commerce.product_media WHERE product_id = p.id), '[]'::json) AS media,
       COALESCE((SELECT json_agg(json_build_object('id', v.id, 'sku', v.sku, 'attributes', v.attributes,
@@ -154,4 +195,108 @@ export async function catalogVariantOptions() {
   const collect = (key) => [...new Set(rows.map((row) => row[key]).filter((value) => value && value.length <= 60))]
     .sort((a, b) => a.localeCompare(b, "fa"));
   return { sizes: collect("size"), colors: collect("color") };
+}
+
+export async function categoryFacetOptions(category, keys) {
+  if (!category || !keys.length) return [];
+  const { rows } = await getDatabase().query(`
+    WITH RECURSIVE tree(id) AS (
+      SELECT id FROM commerce.categories WHERE slug=$1
+      UNION
+      SELECT child.id FROM commerce.categories child JOIN tree ON child.parent_id=tree.id
+    )
+    SELECT DISTINCT attr.key, attr.value
+    FROM commerce.products p
+    JOIN tree ON p.category_id=tree.id
+    JOIN commerce.variants v ON v.product_id=p.id
+    CROSS JOIN LATERAL jsonb_each_text(v.attributes) attr
+    WHERE p.active AND v.active AND attr.key=ANY($2::text[])
+      AND char_length(attr.value) BETWEEN 1 AND 100
+      AND jsonb_typeof(v.attributes->attr.key) IN ('string','number','boolean')
+    ORDER BY attr.key, attr.value
+  `, [category, keys]);
+  return keys.map((key) => ({ key, values: rows.filter((row) => row.key === key).map((row) => row.value) }))
+    .filter(({ values }) => values.length);
+}
+
+export const recentProductLimit = 6;
+
+export async function featuredProducts() {
+  const { rows } = await getDatabase().query(`
+    SELECT ${cardFields()}
+    ${productTables()}
+    WHERE p.active AND p.home_position IS NOT NULL
+      AND p.source IS DISTINCT FROM 'mrbike-sample' AND v.price_irr IS NOT NULL
+    ORDER BY p.home_position, p.id LIMIT 4
+  `);
+  return rows;
+}
+
+export async function productCardsBySlug(slugs) {
+  if (!slugs.length) return [];
+  if (await isDemo()) return slugs.map((slug) => demoProducts.find((item) => item.slug === slug)).filter(Boolean);
+  const { rows } = await getDatabase().query(`
+    SELECT ${cardFields()}
+    ${productTables()}
+    WHERE p.active AND p.slug = ANY($1::text[])
+    ORDER BY array_position($1::text[], p.slug)
+  `, [slugs]);
+  return rows;
+}
+
+const bikeCategories = new Set(["mountain-bikes", "city-road", "bikes", "bicycles"]);
+
+function categoryMembership(catalogCategories) {
+  const bySlug = new Map(catalogCategories.map((item) => [item.slug, item]));
+  return function belongsTo(slug, roots) {
+    while (slug) {
+      if (roots.has(slug)) return true;
+      slug = bySlug.get(slug)?.parent_slug;
+    }
+    return false;
+  }
+}
+
+export async function cartComplements(lines) {
+  if (!lines.length) return [];
+  const catalogCategories = await categories();
+  const belongsTo = categoryMembership(catalogCategories);
+  const bike = lines.find(({ category }) => belongsTo(category, bikeCategories));
+  if (!bike) return [];
+  const { complements } = await productRecommendations(bike, catalogCategories);
+  const inCart = new Set(lines.map(({ slug }) => slug));
+  return complements.filter(({ slug }) => !inCart.has(slug));
+}
+
+export async function productRecommendations(product, catalogCategories) {
+  const category = catalogCategories.find(({ slug }) => slug === product.category);
+  if (!category) return { related: [], complements: [] };
+  const belongsTo = categoryMembership(catalogCategories);
+  const complementRoots = belongsTo(category.slug, bikeCategories) ? new Set(["accessories"]) : new Set();
+  const complementSlugs = catalogCategories.filter(({ slug }) => belongsTo(slug, complementRoots)).map(({ slug }) => slug);
+  const complementSet = new Set(complementSlugs);
+  const relatedRoots = new Set([category.parent_slug ?? category.slug]);
+  const relatedSlugs = catalogCategories.filter(({ slug }) => belongsTo(slug, relatedRoots) && !complementSet.has(slug)).map(({ slug }) => slug);
+  if (product.demo) return {
+    related: demoProducts.filter((item) => item.slug !== product.slug && relatedSlugs.includes(item.category)).slice(0, 4),
+    complements: demoProducts.filter((item) => item.available && complementSet.has(item.category)).slice(0, 4),
+  };
+  const { rows } = await getDatabase().query(`
+    WITH candidates AS (
+      SELECT ${cardFields()}, v.in_stock, p.created_at,
+        CASE WHEN c.slug = ANY($2::text[]) THEN 'related' ELSE 'complements' END AS section
+      ${productTables()}
+      WHERE p.active AND p.slug <> $1 AND v.price_irr IS NOT NULL
+        AND (c.slug = ANY($2::text[]) OR (c.slug = ANY($3::text[]) AND v.in_stock))
+    ), ranked AS (
+      SELECT *, row_number() OVER (PARTITION BY section
+        ORDER BY (category = $4) DESC, in_stock DESC, created_at DESC, id) AS rank
+      FROM candidates
+    )
+    SELECT * FROM ranked WHERE rank <= 4 ORDER BY rank
+  `, [product.slug, relatedSlugs, complementSlugs, category.slug]);
+  return {
+    related: rows.filter(({ section }) => section === "related"),
+    complements: rows.filter(({ section }) => section === "complements"),
+  };
 }

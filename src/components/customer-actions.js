@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import { localPhone } from "./phone";
 
@@ -34,9 +34,13 @@ const fields = [
   ["postal_code", "کد پستی", 10, "postal-code"],
 ];
 
-export function AddressManager({ addresses }) {
+const subscribe = () => () => {};
+
+export function AddressManager({ addresses, firstCheckoutPhone, shipping }) {
   const router = useRouter();
-  const [editing, setEditing] = useState(null);
+  // The initial checkout form is server-rendered. Wait for the submit handler.
+  const ready = useSyncExternalStore(subscribe, () => true, () => false);
+  const [editing, setEditing] = useState(firstCheckoutPhone ? { phone: firstCheckoutPhone } : null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
@@ -54,11 +58,17 @@ export function AddressManager({ addresses }) {
       if (!result.ok) {
         const response = await result.json().catch(() => ({}));
         if (result.status === 401) {
-          router.replace("/login");
+          const checkoutLogin = shipping ? `/login?next=checkout&shipping=${shipping}` : "/login?next=checkout";
+          router.replace(firstCheckoutPhone ? checkoutLogin : "/login");
           router.refresh();
           return;
         }
         setError(response.code === "INVALID_INPUT" ? "اطلاعات نشانی و کد پستی ۱۰ رقمی را بررسی کنید." : "ثبت تغییرات انجام نشد.");
+        return;
+      }
+      if (firstCheckoutPhone) {
+        setMessage("نشانی ثبت شد. در حال آماده‌سازی سفارش…");
+        router.refresh();
         return;
       }
       setEditing(null);
@@ -73,12 +83,12 @@ export function AddressManager({ addresses }) {
   }
 
   return <>
-    <div className="account-actions">
+    {!firstCheckoutPhone && !editing && <div className="account-actions">
       <button className="button button-primary" type="button" disabled={busy} onClick={() => { setEditing({}); setRemoving(null); setError(""); setMessage(""); }}>افزودن نشانی</button>
-    </div>
+    </div>}
     {message && <p className="account-message" role="status">{message}</p>}
-    {error && <p className="account-error" role="alert">{error}</p>}
-    {editing && <form className="account-form address-form" key={editing.id ?? "new"} onSubmit={(event) => {
+    {error && !editing && <p className="account-error" role="alert">{error}</p>}
+    {editing && <form method="post" className="account-form address-form" key={editing.id ?? "new"} onSubmit={(event) => {
       event.preventDefault();
       const values = Object.fromEntries(new FormData(event.currentTarget));
       save(editing.id ? "PATCH" : "POST", { ...values, id: editing.id });
@@ -89,9 +99,10 @@ export function AddressManager({ addresses }) {
           maxLength={maxLength} autoComplete={autoComplete} inputMode={numeric ? "numeric" : undefined} dir={numeric ? "ltr" : undefined} required /></label>;
       })}
       <label className="address-wide">نشانی کامل<textarea name="street_address" defaultValue={editing.street_address} maxLength={500} autoComplete="street-address" rows={3} required /></label>
+      {error && <p className="account-error address-wide" role="alert">{error}</p>}
       <div className="account-actions address-wide">
-        <button className="button button-primary" disabled={busy}>ذخیرهٔ نشانی</button>
-        <button className="button account-secondary" type="button" disabled={busy} onClick={() => { setEditing(null); setError(""); }}>انصراف</button>
+        <button type="submit" className="button button-primary" disabled={!ready || busy || Boolean(firstCheckoutPhone && message)}>{firstCheckoutPhone ? "ذخیره و ادامهٔ خرید" : "ذخیرهٔ نشانی"}</button>
+        {!firstCheckoutPhone && <button className="button account-secondary" type="button" disabled={busy} onClick={() => { setEditing(null); setError(""); }}>انصراف</button>}
       </div>
     </form>}
     {!addresses.length && !editing && <p className="empty-message">هنوز نشانی ثبت نکرده‌اید.</p>}

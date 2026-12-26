@@ -48,6 +48,7 @@ services:
         NODE_IMAGE: ${NODE_IMAGE:-node:22.23.2-bookworm-slim}
     environment:
       <<: *database-url
+      CHECKOUT_TAX_BPS: ${CHECKOUT_TAX_BPS:-0}
       PAYMENT_PROVIDER: ${PAYMENT_PROVIDER:-disabled}
       CATALOG_DEMO: ${CATALOG_DEMO:-0}
       CATALOG_MEDIA_DIR: /app/catalog-media

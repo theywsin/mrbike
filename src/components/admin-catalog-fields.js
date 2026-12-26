@@ -11,6 +11,11 @@ export function ProductFields({ product, choices }) {
       {choices.brands.map(({ id, name }) => <option value={id} key={id}>{name}</option>)}
     </select></label>
     <label>توضیحات<textarea name="description" rows={3} maxLength={2500} defaultValue={product?.description} /></label>
+    <fieldset className="account-form">
+      <legend>گارانتی و مرجوعی</legend>
+      <label>شرایط گارانتی<textarea name="warranty_text" rows={3} maxLength={1200} defaultValue={product?.warranty_text} /></label>
+      <label>شرایط مرجوعی<textarea name="return_policy_text" rows={3} maxLength={1200} defaultValue={product?.return_policy_text} /></label>
+    </fieldset>
     <label>مشخصات (JSON)<textarea name="specs" dir="ltr" rows={2} defaultValue={JSON.stringify(product?.specs ?? {}, null, 2)} /></label>
     <label className="admin-check"><input name="active" type="checkbox" defaultChecked={product?.active ?? false} /> نمایش در فروشگاه</label>
   </>;

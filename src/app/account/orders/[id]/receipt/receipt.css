@@ -1,0 +1,26 @@
+.receipt-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem; margin-block-end: 1rem; }
+.receipt-sheet { border-color: var(--border); }
+.receipt-heading { padding-block-end: .85rem; border-block-end: 1px solid var(--border); }
+.receipt-heading .page-title { margin-block: .35rem; }
+.receipt-heading p, .receipt-meta dt, .receipt-table small { color: var(--muted); }
+.receipt-meta { display: grid; gap: .65rem 1.25rem; }
+.receipt-meta dd { margin: 0; overflow-wrap: anywhere; }
+.receipt-table { overflow-x: auto; border: 1px solid var(--border); border-radius: .65rem; }
+.receipt-table table { width: 100%; border-collapse: collapse; }
+.receipt-table :is(th, td) { padding: .55rem; text-align: start; border-block-end: 1px solid var(--border); }
+.receipt-table thead { background: var(--surface); }
+.receipt-table td { white-space: nowrap; }
+.receipt-table small { display: block; font-weight: normal; }
+.receipt-totals { inline-size: min(100%, 24rem); justify-self: end; }
+
+@media print {
+  body:has(.order-receipt) { background: #fff; color: #000; display: block; padding: 0; }
+  body:has(.order-receipt) :is(.store-header, .store-footer, .mobile-dock, .skip-link, .customer-sidebar, .receipt-actions) { display: none; }
+  body:has(.order-receipt) .customer-dashboard { display: block; width: auto; min-height: 0; padding: 0; }
+  .order-receipt .receipt-sheet { padding: 0; border: 0; background: #fff; color: #000; display: block; }
+  .order-receipt :is(.receipt-heading p, .receipt-meta dt, .receipt-table small) { color: #333; }
+  .receipt-sheet > * + * { margin-block-start: 1rem; }
+  .receipt-table { overflow: visible; }
+  .receipt-table thead { background: #fff; }
+  .receipt-table tr, .receipt-meta > div, .receipt-totals > div { break-inside: avoid; }
+}

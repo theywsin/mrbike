@@ -60,10 +60,40 @@ try {
     await until(() => get(`location.pathname === ${JSON.stringify(path)} && document.readyState === "complete"`));
   }
   await send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "reduce" }] });
-  for (const width of [390, 768, 1440]) {
+  for (const width of [320, 390, 768, 1440]) {
     await send("Emulation.setDeviceMetricsOverride", { width, height: 900, deviceScaleFactor: 1, mobile: false });
     for (const path of ["/", "/shop", "/product/sample-mountain-bike", "/admin-login"]) {
       await navigate(path);
+      if (path === "/" && width < 768) {
+        await until(() => get("!!document.querySelector('.home-journal.home-rail')"));
+        assert.deepEqual(await get("[...document.querySelectorAll('.mobile-dock a')].map(a => a.pathname)"),
+          ["/", "/shop", "/cart", "/account"]);
+        assert.ok(await get(`document.querySelector('.header-actions a[href="/search"]').offsetWidth >= 44`));
+        const count = await get("document.querySelectorAll('.home-rail').length");
+        for (let i = 0; i < count; i++) {
+          const rail = `document.querySelectorAll('.home-rail')[${i}]`;
+          if (!await get(`${rail}.scrollWidth > ${rail}.clientWidth + 1`)) continue;
+          const controls = rail + ".nextElementSibling";
+          await until(() => get(`!${controls}.hidden`));
+          await get(`${controls}.querySelector('button:last-child').click()`);
+          await until(() => get(`${rail}.scrollLeft < -1 && ${controls}.querySelector('button').getAttribute('aria-disabled') === 'false'`));
+          await get(`${controls}.querySelector('button').click()`);
+          await until(() => get(`Math.abs(${rail}.scrollLeft) < 1`));
+        }
+      }
+      if (path === "/admin-login") {
+        await until(() => get("getComputedStyle(document.querySelector('.store-header')).display === 'none'"));
+      }
+      if (path === "/shop") {
+        await until(() => get("!!document.querySelector('.catalog-options')"));
+        assert.ok(await get("!document.querySelector('.catalog-options').open"));
+        await get("document.querySelector('.catalog-options summary').click(); document.querySelector('.catalog-extra-filters summary').click()");
+        assert.ok(await get("document.querySelector('input[name=minPrice]').offsetWidth > 0"));
+      }
+      if (path.startsWith("/product/") && width < 768) {
+        await until(() => get("!!document.querySelector('.buy-buttons') && !document.querySelector('.mobile-dock').offsetWidth"));
+        assert.equal(await get("getComputedStyle(document.querySelector('.buy-buttons')).position"), "fixed");
+      }
       assert.equal(await get("document.documentElement.dir"), "rtl", path);
       assert.ok(await get("document.documentElement.scrollWidth <= innerWidth"), `${path} at ${width}px`);
     }
@@ -88,7 +118,7 @@ try {
   const missing = await fetch(origin + "/product/stage7-missing");
   assert.equal(missing.status, 404);
   assert.match(await missing.text(), /صفحه پیدا نشد/);
-  console.log("Verified three viewport widths, RTL, keyboard, reduced motion, product JSON-LD, images, legacy redirect and 404.");
+  console.log("Verified four viewport widths, RTL, keyboard, reduced motion, product JSON-LD, images, legacy redirect and 404.");
 } finally {
   socket?.close();
   if (chrome.pid && chrome.exitCode === null && chrome.signalCode === null) {

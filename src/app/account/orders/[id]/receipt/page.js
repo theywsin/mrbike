@@ -1,0 +1,59 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { customerOrder, requireCustomer } from "@/server/customer";
+import { orderDate, orderStatus } from "@/components/order-format";
+import { number, priceDisplay } from "@/components/store-format";
+import PrintReceipt from "./print-receipt";
+import "./receipt.css";
+
+export const metadata = { title: "رسید سفارش", robots: { index: false, follow: false } };
+
+export default async function ReceiptPage({ params }) {
+  const { id } = await params;
+  const user = await requireCustomer();
+  const order = await customerOrder(user.id, id);
+  if (!order || !["paid", "refunded"].includes(order.status)) notFound();
+
+  const address = order.shipping_address;
+  const addressText = [address.province, address.city, address.street_address].filter(Boolean).join("، ");
+  const totals = [
+    ["جمع کالاها", order.subtotal_irr],
+    ["تخفیف", order.discount_irr],
+    ["هزینهٔ ارسال", order.shipping_irr],
+    ["مالیات", order.tax_irr],
+    ["مبلغ کل سفارش", order.total_irr],
+  ];
+
+  return <div className="order-receipt">
+    <div className="receipt-actions">
+      <Link href={`/account/orders/${order.id}`} className="account-text-button">بازگشت به سفارش</Link>
+      <PrintReceipt />
+    </div>
+    <article className="account-panel receipt-sheet">
+      <header className="receipt-heading">
+        <p>فروشگاه مستربایک</p>
+        <h1 className="page-title">رسید سفارش</h1>
+        <p>{orderStatus(order.status)} · {orderDate(order.created_at)}</p>
+      </header>
+      <dl className="receipt-meta">
+        <div><dt>شمارهٔ سفارش</dt><dd><bdi dir="ltr">{order.id}</bdi></dd></div>
+        {address.recipient && <div><dt>گیرنده</dt><dd>{address.recipient}</dd></div>}
+        {addressText && <div><dt>نشانی ارسال</dt><dd>{addressText}</dd></div>}
+      </dl>
+      <div className="receipt-table" role="region" aria-label="اقلام رسید" tabIndex={0}>
+        <table>
+          <thead><tr>{["کالا", "تعداد", "قیمت واحد", "جمع"].map((label) => <th scope="col" key={label}>{label}</th>)}</tr></thead>
+          <tbody>{order.items.map((item) => <tr key={item.sku}>
+            <th scope="row">{item.title}<small><bdi dir="ltr">{item.sku}</bdi></small></th>
+            <td>{number(item.quantity)}</td>
+            <td>{priceDisplay(item.unit_price_irr)}</td>
+            <td>{priceDisplay(BigInt(item.unit_price_irr) * BigInt(item.quantity))}</td>
+          </tr>)}</tbody>
+        </table>
+      </div>
+      <dl className="checkout-totals receipt-totals">
+        {totals.map(([label, amount]) => <div key={label}><dt>{label}</dt><dd>{priceDisplay(amount)}</dd></div>)}
+      </dl>
+    </article>
+  </div>;
+}

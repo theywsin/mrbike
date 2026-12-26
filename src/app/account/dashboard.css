@@ -104,3 +104,36 @@ body:has(.customer-dashboard) { background: var(--surface); }
   .customer-table td { min-width: 0; overflow-wrap: anywhere; border: 0; padding: .5rem; font-size: .82rem; }
   .customer-table td::before { content: attr(data-label); display: block; color: var(--muted); font-size: .72rem; margin-block-end: .12rem; }
 }
+
+.customer-main :is(.account-panel, .address-form) {
+  min-width: 0;
+  background: var(--panel);
+  padding: clamp(1rem, 2vw, 1.5rem);
+  line-height: 1.85;
+}
+.customer-main .account-panel h2 { font-size: 1.075rem; }
+.customer-main .account-panel .order-items { padding-block: .75rem; border-block: 1px solid var(--border); }
+.customer-main .account-panel p > strong:only-child { font-size: 1.1rem; }
+.customer-main > .account-text-button { display: inline-flex; align-items: center; margin-block-end: .5rem; }
+.customer-sidebar nav a { min-height: 2.75rem; }
+.customer-main .address-form :is(label, input, textarea) { min-width: 0; }
+@media (max-width: 47.99rem) {
+  .customer-logout button { min-height: 2.75rem; }
+  .customer-main .order-row > .button { width: 100%; }
+  .customer-main .account-actions { gap: .65rem; }
+  .customer-main .account-actions > .button { flex: 1 1 auto; }
+}
+
+.customer-dashboard { align-content: start; }
+.customer-main .account-panel { gap: .75rem; }
+.customer-main .page-title { font-size: clamp(1.4rem, 3vw, 1.95rem); }
+@media (max-width: 61.99rem) {
+  .customer-sidebar { align-content: start; }
+  .customer-sidebar nav { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .25rem; }
+  .customer-sidebar nav a { flex-direction: column; justify-content: center; white-space: normal; font-size: .8rem; text-align: center; padding: .4rem .1rem; gap: .25rem; }
+}
+
+.profile-panel { max-inline-size: 34rem; }
+.profile-phone { border-block-start: 1px solid var(--border); padding-block-start: 1rem; }
+.profile-phone dt { color: var(--muted); font-size: .9rem; }
+.profile-phone dd { font-weight: 750; margin: .25rem 0 0; }

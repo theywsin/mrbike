@@ -4,6 +4,7 @@ import { taxonomy } from "@/server/admin/catalog";
 import AdminForm from "@/components/admin-form";
 
 function Fields({ item, categories }) {
+  const seoHelp = `category-seo-help-${item?.id ?? "new"}`;
   return <>
     <label>نام<input name="name" defaultValue={item?.name} maxLength={120} required /></label>
     <label>شناسه نشانی<input name="slug" dir="ltr" defaultValue={item?.slug} maxLength={120} required /></label>
@@ -13,7 +14,21 @@ function Fields({ item, categories }) {
         {categories.filter(({ id }) => id !== item?.id).map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
       </select></label>
       <label>ترتیب نمایش<input name="position" type="number" min={0} max={99999} defaultValue={item?.position ?? 0} required /></label>
+      <label>ویژگی‌های قابل فیلتر
+        <textarea name="filter_keys" rows={2} maxLength={520} defaultValue={item?.filter_keys?.join("، ")} aria-describedby={item ? `facet-help-${item.id}` : "facet-help-new"} />
+        <small id={item ? `facet-help-${item.id}` : "facet-help-new"}>نام دقیق ویژگیِ تنوع را با ویرگول جدا کنید، مثل قطر چرخ، جنس فریم.</small>
+      </label>
       <label>توضیحات<textarea name="description" rows={3} maxLength={1200} defaultValue={item?.description} /></label>
+      <fieldset className="account-form">
+        <legend>تنظیمات سئو</legend>
+        <p id={seoHelp}>اختیاری. اگر خالی بمانند، نام و توضیح دسته استفاده می‌شوند.</p>
+        <label>عنوان سئو (تا ۷۰ کاراکتر)
+          <input name="seo_title" dir="auto" maxLength={70} defaultValue={item?.seo_title} aria-describedby={seoHelp} />
+        </label>
+        <label>توضیح سئو (تا ۱۸۰ کاراکتر)
+          <textarea name="seo_description" dir="auto" rows={3} maxLength={180} defaultValue={item?.seo_description} aria-describedby={seoHelp} />
+        </label>
+      </fieldset>
     </>}
   </>;
 }

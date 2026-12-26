@@ -1,6 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
-import { priceDisplay } from "./store-format";
+import { number, priceDisplay } from "./store-format";
 
 import StoreNavigation from "./store-navigation";
 import { Icon } from "./store-icon";
@@ -60,16 +60,21 @@ export function ProductArt({ art, image, alt = "", detailed = false }) {
   );
 }
 
+const formatRating = new Intl.NumberFormat("fa-IR", { maximumFractionDigits: 1 });
+
 export function ProductCard({ product }) {
   const href = `/product/${encodeURIComponent(product.slug)}`;
   return (
     <article className="product-card">
       <Link href={href} className="product-card-link">
-        <ProductArt art={product.art} image={product.image} alt={product.title} />
+        <ProductArt art={product.art} image={product.image} alt="" />
         {!product.available && <span className="stock-tag">ناموجود</span>}
         <div className="product-body">
           <h3>{product.title}</h3>
           {product.model && <bdi dir="ltr" className="product-model">{product.model}</bdi>}
+          {product.review_count > 0 && <p className="product-rating">
+            <span aria-hidden="true">★</span> {formatRating.format(product.average_rating)} از ۵ · {number(product.review_count)} دیدگاه
+          </p>}
           <div className="product-prices">
             <strong>{priceDisplay(product.price)}</strong>
             {product.compare_at && <del>{priceDisplay(product.compare_at)}</del>}

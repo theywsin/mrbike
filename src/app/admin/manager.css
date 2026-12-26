@@ -1,5 +1,6 @@
 .manager {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 1rem;
   padding-block: 1rem 2.5rem;
 }
@@ -21,7 +22,7 @@
   box-shadow: inset -3px 0 #c92c1e;
 }
 .manager-nav a > span { width: 1rem; text-align: center; }
-.manager-body { min-width: 0; }
+.manager-body, .manager-side, .admin-form fieldset, .admin-form :is(input, select, textarea) { min-width: 0; }
 .manager-top, .manager-heading, .manager-card > span {
   display: flex; justify-content: space-between; align-items: center; gap: .65rem; flex-wrap: wrap;
 }
@@ -55,5 +56,62 @@
   .manager-nav p { display: block; padding-inline: .7rem; font-size: .8rem; }
   .manager-stats { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
-body:has(.manager) > :is(.store-header, .store-footer) { display: none; }
 .manager-actions { display: flex; align-items: center; gap: .75rem; }
+
+.admin-feedback, .admin-feedback-entry { display: grid; gap: .8rem; }
+.admin-feedback-entry { padding: 1rem; border: 1px solid var(--border); background: var(--panel); border-radius: .8rem; }
+.admin-feedback-entry h2 { font-weight: 800; }
+.admin-feedback-entry p { white-space: pre-wrap; overflow-wrap: anywhere; }
+.admin-feedback-actions { display: flex; flex-wrap: wrap; gap: .65rem; align-items: end; }
+.admin-feedback-actions [aria-current="page"] { border-color: var(--accent); color: var(--accent); }
+.admin-feedback-actions .admin-form:has(textarea) { flex: 1 1 16rem; }
+
+.manager .admin-shell { grid-template-columns: minmax(0, 1fr); }
+.manager :is(.admin-shell > *, .admin-grid > *, .admin-form label, .manager-table) { min-width: 0; }
+.manager :is(.admin-details summary, .admin-records, .manager-brand) { overflow-wrap: anywhere; }
+.manager .admin-details summary { padding-block: .6rem; font-weight: 650; }
+.manager-nav a, .manager-period a, .manager-top a { min-height: 2.75rem; align-content: center; }
+.manager-nav a[aria-current] { font-weight: 800; }
+.manager-table { border: 1px solid var(--border); border-radius: .75rem; }
+.manager-table :is(td, th) { padding: .85rem 1rem; border-color: var(--border); }
+.manager-table tbody tr:last-child td { border-bottom: 0; }
+.manager-table tbody tr:hover { background: var(--surface); }
+.manager-search input { min-width: 0; flex: 1 1 14rem; min-height: 2.75rem; padding-inline: .85rem; }
+@media (max-width: 47.99rem) {
+  .manager { gap: .75rem; }
+  .manager-side, .manager-top, .manager-card { padding: .75rem; }
+  .manager-nav { scrollbar-width: thin; }
+  .manager-nav a { gap: .35rem; padding-inline: .65rem; }
+  .manager-search .button { flex: 1 0 auto; }
+  .manager-stats strong { font-size: .95rem; line-height: 1.8; }
+  .manager .admin-records > li { align-items: start; gap: .5rem; }
+}
+
+body:has(.manager) { background: var(--surface); }
+.manager :is(.manager-side, .manager-top, .manager-card, .account-panel, .admin-feedback-entry) {
+  background: var(--panel);
+  border-color: var(--border);
+  box-shadow: 0 2px 6px #10101006;
+}
+.manager .page-title { font-size: clamp(1.35rem, 3vw, 1.85rem); }
+.manager .manager-stats strong { font-variant-numeric: tabular-nums; }
+.manager .manager-stats a:hover { border-color: var(--accent); }
+.manager-nav select { display: none; }
+.manager .manager-search { margin-block-end: 1rem; }
+.manager .manager-search button { background: var(--ink); color: var(--page); }
+@media (max-width: 61.99rem) {
+  .manager-side { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
+  .manager-side .manager-brand small, .manager-nav > div { display: none; }
+  .manager-side .manager-nav { margin: 0; min-width: 0; }
+  .manager-nav select { display: block; min-width: 0; max-width: 100%; padding-inline: .6rem; min-height: 2.75rem; background: var(--surface); border-radius: .65rem; font-weight: 700; }
+}
+@media (max-width: 47.99rem) {
+  .manager .manager-search { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
+  .manager-search label { grid-column: 1 / -1; }
+  .manager .manager-table { overflow: visible; border: 0; }
+  .manager-table table, .manager-table tbody { display: block; }
+  .manager-table thead { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
+  .manager-table tr { display: grid; gap: .35rem; padding: .8rem; border-radius: .7rem; background: var(--surface); margin-block-start: .65rem; }
+  .manager-table tbody td { display: grid; grid-template-columns: minmax(4rem, 1fr) minmax(0, 2fr); gap: .5rem; border: 0; padding: .2rem; white-space: normal; text-align: end; overflow-wrap: anywhere; }
+  .manager-table tbody td::before { content: attr(data-label); color: var(--muted); text-align: start; font-size: .85rem; }
+}

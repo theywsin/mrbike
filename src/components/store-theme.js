@@ -1,5 +1,6 @@
 "use client";
 
+import { Icon } from "./store-icon";
 import { useSyncExternalStore } from "react";
 
 const event = "mrbike-theme";
@@ -27,6 +28,6 @@ export default function StoreTheme() {
       try { localStorage.setItem(event, theme); } catch {}
       window.dispatchEvent(new Event(event));
     }}>
-    <span className="theme-sky" aria-hidden="true"><span className="theme-orb" /><span className="theme-stars">✦ ·</span><span className="theme-cloud">☁</span></span>
+    <Icon name={dark ? "sun" : "moon"} size={21} />
   </button>;
 }

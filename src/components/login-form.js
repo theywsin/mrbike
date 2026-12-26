@@ -95,7 +95,7 @@ export default function LoginForm({ destination }) {
           </span>
         </label>
       </> : <label>شمارهٔ موبایل
-        <input name="phone" type="tel" dir="ltr" autoComplete="tel-national" placeholder="۰۹۱۲۳۴۵۶۷۸۹" maxLength={24} value={phone} onChange={(event) => setPhone(event.target.value)} required />
+        <input name="phone" type="tel" inputMode="tel" enterKeyHint="go" dir="ltr" autoComplete="tel-national" placeholder="۰۹۱۲۳۴۵۶۷۸۹" maxLength={24} value={phone} onChange={(event) => { setPhone(event.target.value); setMessage(""); }} required />
       </label>}
       {message && <p className="account-error" role="alert">{message}</p>}
       {info && <p role="status">{info}</p>}

@@ -16,6 +16,13 @@ const links = [
 
 export default function StoreNavigation() {
   const pathname = usePathname();
+  // Older browsers cannot select the document shell with :has().
+  useEffect(() => {
+    if (CSS.supports("selector(:has(*))")) return;
+    if (/^\/admin(?:-login|\/|$)/.test(pathname)) document.body.classList.add("manager-route");
+    if (pathname === "/checkout") document.body.classList.add("checkout-route");
+    return () => document.body.classList.remove("manager-route", "checkout-route");
+  }, [pathname]);
   const menu = useRef(null);
   const toggle = useRef(null);
   const [categories, setCategories] = useState([]);
@@ -34,21 +41,33 @@ export default function StoreNavigation() {
     desktop.addEventListener("change", closeOnDesktop);
     return () => { controller.abort(); desktop.removeEventListener("change", closeOnDesktop); };
   }, []);
-  const navLinks = () => links.map(([href, label]) => {
+  const navLinks = (desktop = false) => links.filter(([href]) => !desktop || !roots.length || href !== "/#categories").map(([href, label]) => {
     const active = pathname === href || (href === "/shop" && /^\/(shop|product)\//.test(pathname));
     return <Link href={href} key={href} aria-current={active ? "page" : undefined} onClick={closeMenu}>{label}</Link>;
   });
   const categoryMenu = useRef(null);
+  useEffect(() => {
+    function dismiss(event) {
+      const menu = categoryMenu.current;
+      if (menu?.open && !menu.contains(event.target)) menu.open = false;
+    }
+    document.addEventListener("pointerdown", dismiss);
+    document.addEventListener("focusin", dismiss);
+    return () => {
+      document.removeEventListener("pointerdown", dismiss);
+      document.removeEventListener("focusin", dismiss);
+    };
+  }, []);
   const roots = categories.filter(({ parent_slug }) => !parent_slug);
   const renderCategory = ({ slug, name }) => <Link key={slug} href={`/shop/${encodeURIComponent(slug)}`}
     onClick={() => { closeMenu(); if (categoryMenu.current) categoryMenu.current.open = false; }}>{name}</Link>;
   return (
     <>
-      <nav className="desktop-nav" aria-label="ناوبری اصلی">{navLinks()}
+      <nav className="desktop-nav" aria-label="ناوبری اصلی">{navLinks(true)}
         {roots.length > 0 && <details ref={categoryMenu} className="store-mega" onKeyDown={(event) => {
           if (event.key === "Escape") { categoryMenu.current.open = false; categoryMenu.current.querySelector("summary")?.focus(); }
         }}>
-          <summary>منوی دسته‌ها</summary>
+          <summary>دسته‌بندی‌ها</summary>
           <div className="store-mega-grid">{roots.map((root) => <div key={root.slug}>
             <strong>{renderCategory(root)}</strong>
             {categories.filter(({ parent_slug }) => parent_slug === root.slug).map(renderCategory)}
@@ -59,7 +78,18 @@ export default function StoreNavigation() {
         <StoreTheme />
         <Link className="icon-button" href="/cart" aria-label="سبد خرید"><Icon name="cart" /></Link>
         <Link className="icon-button" href="/account" aria-label="حساب مشتری"><Icon name="user" /></Link>
-        <Link className="icon-button" href="/search" aria-label="جست‌وجوی محصولات"><Icon name="search" /></Link>
+        <Link className="icon-button" href="/search" aria-label="جست‌وجوی محصولات"
+          aria-current={pathname === "/search" ? "page" : undefined}
+          onNavigate={(event) => {
+            if (pathname !== "/search") return;
+            const field = document.querySelector('#catalog-filters input[name="q"]');
+            if (field) {
+              event.preventDefault();
+              field.focus();
+            }
+          }}>
+          <Icon name="search" />
+        </Link>
         <div className="mobile-nav">
           <button ref={toggle} type="button" className="icon-button mobile-nav-toggle" aria-label="منوی اصلی"
             aria-haspopup="dialog" aria-controls="store-mobile-menu" aria-expanded={open} onClick={() => {
@@ -84,7 +114,6 @@ export default function StoreNavigation() {
               <nav aria-label="ناوبری موبایل">
                 {navLinks()}
                 {roots.map(renderCategory)}
-                <Link href="/search" onClick={closeMenu}>جست‌وجوی محصولات</Link>
                 <Link href="/account" onClick={closeMenu}>حساب کاربری</Link>
                 <Link href="/cart" onClick={closeMenu}>سبد خرید</Link>
               </nav>
@@ -96,9 +125,8 @@ export default function StoreNavigation() {
         {[
           ["/", "خانه", "home", pathname === "/"],
           ["/shop", "فروشگاه", "bike", /^\/(shop|product)(?:\/|$)/.test(pathname)],
-          ["/search", "جست‌وجو", "search", pathname === "/search"],
-          ["/cart", "سبد", "cart", ["/cart", "/checkout"].includes(pathname)],
-          ["/account", "حساب", "user", pathname === "/login" || pathname.startsWith("/account")],
+          ["/cart", "سبد خرید", "cart", ["/cart", "/checkout"].includes(pathname)],
+          ["/account", "حساب من", "user", pathname === "/login" || pathname.startsWith("/account")],
         ].map(([href, label, icon, active]) =>
           <Link href={href} key={href} aria-current={active ? "page" : undefined} onClick={closeMenu}>
             <Icon name={icon} size={21} /><span>{label}</span>

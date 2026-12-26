@@ -16,7 +16,7 @@ export async function customerFromHeaders(requestHeaders) {
   const { rows } = await getDatabase().query("SELECT role FROM commerce.customer_roles WHERE user_id = $1", [session.user.id]);
   const role = rows[0]?.role ?? "customer";
   if (!["customer", "admin"].includes(role)) return null;
-  return { id: session.user.id, phone: session.user.phoneNumber, role };
+  return { id: session.user.id, phone: session.user.phoneNumber, name: session.user.name, sessionId: session.session.id, role };
 }
 
 export const requireCustomer = cache(async function requireCustomer() {
@@ -60,7 +60,7 @@ export async function customerOrders(userId, page) {
 export async function customerOrder(userId, orderId) {
   if (!isUuid(orderId)) return null;
   const { rows } = await getDatabase().query(`
-    SELECT o.id, o.status, o.subtotal_irr, o.discount_irr, o.shipping_irr,
+    SELECT o.id, o.status, o.subtotal_irr, o.discount_irr, o.shipping_irr, o.tax_irr,
            o.total_irr, o.created_at, o.shipping_address, o.expires_at <= now() AS due,
            EXISTS (SELECT 1 FROM commerce.payments p WHERE p.order_id = o.id AND p.status = 'review') AS payment_review,
            EXISTS (SELECT 1 FROM commerce.payments p WHERE p.order_id = o.id AND p.status = 'failed') AS payment_failed,

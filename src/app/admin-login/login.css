@@ -1,4 +1,3 @@
-body:has(.manager-login) > :is(.store-header, .store-footer) { display: none; }
 .manager-login {
   min-height: 100dvh;
   display: grid;

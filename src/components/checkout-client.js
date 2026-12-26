@@ -15,6 +15,8 @@ const EmptyCartArt = dynamic(() => import("./empty-cart-art"), {
 });
 
 const messages = {
+  CART_CHANGED: "سبد تغییر کرده است. صفحه را دوباره بارگیری کنید.",
+  COUPON_INVALID: "کد تخفیف برای این سبد معتبر نیست. کد را بررسی یا حذف کنید.",
   OUT_OF_STOCK: "موجودی یکی از کالاها کافی نیست. تعداد را در سبد بررسی کنید.",
   EMPTY_CART: "سبد خرید خالی است.",
   QUOTE_CHANGED: "قیمت یا جزئیات سفارش تغییر کرده است. جمع جدید را بررسی کنید.",
@@ -37,33 +39,74 @@ async function send(path, data) {
 
 const statusText = (error) => messages[error.message] ?? "عملیات انجام نشد. دوباره تلاش کنید.";
 
-export function AddToCart({ variantId, available }) {
-  const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState("");
-  const [error, setError] = useState(false);
-  async function add() {
-    setBusy(true);
-    setMessage("");
-    setError(false);
+export function AddToCart({ variantId, stock, price }) {
+  const router = useRouter();
+  const limit = Math.min(stock, 99);
+  const [quantity, setQuantity] = useState(1);
+  const [busy, setBusy] = useState("");
+  const [added, setAdded] = useState(false);
+  const [error, setError] = useState("");
+  const submitting = useRef(false);
+
+  useEffect(() => {
+    document.body.classList.add("purchase-route");
+    return () => document.body.classList.remove("purchase-route");
+  }, []);
+
+  function chooseQuantity(next) {
+    setAdded(false);
+    setError("");
+    setQuantity(next);
+  }
+
+  async function add(checkout) {
+    if (submitting.current || added || quantity > limit) return;
+    submitting.current = true;
+    setBusy(checkout ? "checkout" : "cart");
+    setError("");
     try {
-      await send("/api/cart", { action: "add", variantId, quantity: 1 });
-      setMessage("به سبد اضافه شد.");
-    } catch (error) {
-      setError(true);
-      setMessage(statusText(error));
+      await send("/api/cart", { action: "add", variantId, quantity });
+      setAdded(true);
+      if (checkout) router.push("/checkout");
+    } catch (failure) {
+      setError(statusText(failure));
     } finally {
-      setBusy(false);
+      submitting.current = false;
+      setBusy("");
     }
   }
-  return <div className="account-actions">
-    <button className="button button-primary" type="button" disabled={!available || busy} onClick={add}>{busy ? <StoreProgress>در حال افزودن…</StoreProgress> : "افزودن به سبد"}</button>
-    {message && <span role={error ? "alert" : "status"} className={error ? "account-error" : ""}>{message}{!error && <> <Link href="/cart" className="account-text-button">مشاهدهٔ سبد</Link></>}</span>}
+  return <div className="account-actions detail-order-actions">
+    {limit > 0 && <div className="detail-quantity" role="group" aria-label="تعداد خرید">
+      <span>تعداد</span>
+      <button type="button" aria-label="زیاد کردن تعداد" disabled={!!busy || quantity >= limit} onClick={() => chooseQuantity(quantity + 1)}>+</button>
+      <output aria-label="تعداد انتخابی">{number(quantity)}</output>
+      <button type="button" aria-label="کم کردن تعداد" disabled={!!busy || quantity <= 1} onClick={() => chooseQuantity(quantity - 1)}>−</button>
+    </div>}
+    <div className="buy-buttons" aria-busy={!!busy}>
+      {added ? <>
+        <span role="status">{number(quantity)} عدد به سبد اضافه شد.</span>
+        <Link className="button button-primary" href="/cart">مشاهدهٔ سبد</Link>
+        <Link className="button account-secondary" href="/checkout">تسویه‌حساب</Link>
+      </> : <>
+        {error ? <span role="alert" className="account-error">{error} <Link href="/cart" className="account-text-button">بررسی سبد</Link></span>
+          : <span className="buy-total">{number(quantity)} عدد · {priceDisplay(price * BigInt(quantity))}</span>}
+        <button className="button button-primary" type="button" disabled={quantity > limit || !!busy} onClick={() => add(false)}>
+          {busy === "cart" ? <StoreProgress>در حال افزودن…</StoreProgress> : "افزودن به سبد"}
+        </button>
+        {limit > 0 && <button className="button account-secondary" type="button" disabled={!!busy} aria-describedby="quick-buy-help" onClick={() => add(true)}>
+          {busy === "checkout" ? <StoreProgress>در حال آماده‌سازی…</StoreProgress> : "خرید سریع"}
+        </button>}
+      </>}
+    </div>
+    {limit > 0 && <small id="quick-buy-help">{added
+      ? "برای تغییر تعداد این کالا در سبد، «مشاهدهٔ سبد» را بزنید."
+      : "خرید سریع این کالا را به سبد فعلی اضافه می‌کند و به تسویه‌حساب می‌رود."}</small>}
   </div>;
 }
 
 export function CartView() {
   const [cart, setCart] = useState(null);
-  const [error, setError] = useState("");
+  const [error, setError] = useState(null);
   const [busy, setBusy] = useState(false);
   const changing = useRef(false);
 
@@ -73,31 +116,37 @@ export function CartView() {
       if (!response.ok) throw new Error();
       return response.json();
     }).then(setCart).catch((error) => {
-      if (error.name !== "AbortError") setError("سبد در دسترس نیست. صفحه را دوباره بارگیری کنید.");
+      if (error.name !== "AbortError") setError({ message: "سبد در دسترس نیست. صفحه را دوباره بارگیری کنید." });
     });
     return () => controller.abort();
   }, []);
 
-  async function change(variantId, quantity) {
+  async function changeCart(input) {
     if (changing.current) return;
     changing.current = true;
     setBusy(true);
-    setError("");
+    setError(null);
     try {
-      setCart(await send("/api/cart", { action: "set", variantId, quantity }));
-    } catch (error) {
-      setError(statusText(error));
+      setCart(await send("/api/cart", { shipping: cart.method, ...input }));
+    } catch (failure) {
+      setError({
+        variantId: input.variantId,
+        action: input.action,
+        message: input.action === "coupon" && failure.message === "INVALID_INPUT"
+          ? "فرمت کد تخفیف درست نیست." : statusText(failure),
+      });
     } finally {
       changing.current = false;
       setBusy(false);
     }
   }
 
+  const change = (variantId, quantity) => changeCart({ action: "set", variantId, quantity });
   const itemCount = cart?.lines.reduce((total, line) => total + line.quantity, 0) ?? 0;
   const hasUnavailable = cart?.lines.some((line) => !line.active || line.stock < line.quantity);
 
   return <>
-    {error && <p role="alert" className="account-error">{error}</p>}
+    {!cart && error && <p role="alert" className="account-error">{error.message}</p>}
     {!cart && !error && <p role="status" className="store-loading-status"><StoreProgress>در حال بارگیری سبد…</StoreProgress></p>}
     {cart && !cart.lines.length && <div className="account-panel cart-empty">
       <EmptyCartArt />
@@ -117,50 +166,95 @@ export function CartView() {
             <div className="cart-line-info">
               <h3><Link href={href}>{line.title}</Link></h3>
               <p>{attributes && <>{attributes} · </>}<bdi>{line.sku}</bdi></p>
+              {line.alternatives.length > 0 && <label>تعویض تنوع <select value="" disabled={busy}
+                onChange={(event) => changeCart({ action: "swap", variantId: line.id, replacementId: event.target.value })}>
+                <option value="" disabled>انتخاب تنوع</option>
+                {line.alternatives.map((option) => <option key={option.id} value={option.id} disabled={option.stock < line.quantity}>
+                  {Object.values(option.attributes).join("، ") || option.sku}
+                </option>)}
+              </select></label>}
               <p className="cart-unit-price">قیمت واحد {priceDisplay(line.price)}</p>
               {(!line.active || line.stock < line.quantity) && <p className="out-of-stock">تعداد انتخابی قابل سفارش نیست.</p>}
             </div>
             <div className="cart-line-actions">
-              <div className="cart-quantity">
+              <div className="cart-quantity" role="group" aria-label={`تعداد ${line.title}`}>
                 <button type="button" aria-label="زیاد کردن تعداد" disabled={busy || !line.active || line.quantity >= Math.min(line.stock, 99)}
                   onClick={() => change(line.id, line.quantity + 1)}>+</button>
                 <output aria-label="تعداد" aria-live="polite">{number(line.quantity)}</output>
                 <button type="button" aria-label="کم کردن تعداد" disabled={busy || line.quantity < 2}
                   onClick={() => change(line.id, line.quantity - 1)}>−</button>
               </div>
-              <button type="button" className="cart-remove" disabled={busy} onClick={() => change(line.id, 0)}>حذف</button>
+              <button type="button" className="cart-remove" aria-label={`حذف ${line.title} از سبد`} disabled={busy} onClick={() => change(line.id, 0)}>حذف</button>
             </div>
             <strong className="cart-line-total">{priceDisplay(BigInt(line.price) * BigInt(line.quantity))}</strong>
+            {error?.variantId === line.id && <p role="alert" className="account-error">{error.message}</p>}
           </li>;
         })}</ul>
       </section>
       <aside className="cart-summary" aria-labelledby="cart-summary-title">
         <h2 id="cart-summary-title">خلاصهٔ سفارش</h2>
-        <dl>
+        <label className="cart-shipping">روش ارسال <select value={cart.method} disabled={busy}
+          onChange={(event) => changeCart({ action: "estimate", shipping: event.target.value })}>
+          {cart.shippingOptions.map(({ id, label }) => <option value={id} key={id}>{label}</option>)}
+        </select></label>
+        {error?.action === "estimate" && <p role="alert" className="account-error">{error.message}</p>}
+        <form className="account-form cart-coupon" onSubmit={(event) => {
+          event.preventDefault();
+          changeCart({ action: "coupon", coupon: new FormData(event.currentTarget).get("coupon") });
+        }}>
+          <label>کد تخفیف<input key={cart.couponCode ?? ""} name="coupon" dir="ltr" maxLength={32} defaultValue={cart.couponCode ?? ""}
+            readOnly={busy} aria-describedby={error?.action === "coupon" ? "coupon-error" : undefined}
+            onChange={() => { if (error?.action === "coupon") setError(null); }} /></label>
+          <button type="submit" className="button account-secondary" disabled={busy}>اعمال کد</button>
+          {cart.couponCode && <button type="button" className="account-text-button" disabled={busy}
+            onClick={() => changeCart({ action: "coupon", coupon: "" })}>حذف کد</button>}
+          {error?.action === "coupon" && <p role="alert" className="account-error" id="coupon-error">{error.message}</p>}
+        </form>
+        {!cart.couponValid && <p role="status">کد تخفیف برای این سبد معتبر نیست. آن را حذف یا جایگزین کنید.</p>}
+        <dl aria-live="polite">
           <div><dt>تعداد کالا</dt><dd>{number(itemCount)} عدد</dd></div>
-          <div><dt>هزینهٔ ارسال</dt><dd>در تسویه‌حساب محاسبه می‌شود</dd></div>
-          <div className="cart-summary-total"><dt>جمع کالاها</dt><dd>{priceDisplay(cart.subtotal)}</dd></div>
+          <div><dt>جمع کالاها</dt><dd>{priceDisplay(cart.subtotal)}</dd></div>
+          {BigInt(cart.markdown) > 0n && <div><dt>تخفیف روی قیمت کالاها</dt><dd>{priceDisplay(cart.markdown)}</dd></div>}
+          <div><dt>تخفیف کوپن</dt><dd>{priceDisplay(cart.discount)}</dd></div>
+          <div><dt>هزینهٔ ارسال</dt><dd>{priceDisplay(cart.shipping)}</dd></div>
+          <div><dt>مالیات</dt><dd>{priceDisplay(cart.tax)}</dd></div>
+          <div className="cart-summary-total"><dt>مبلغ برآوردی</dt><dd>{priceDisplay(cart.total)}</dd></div>
         </dl>
-        {busy || hasUnavailable
+        {busy || hasUnavailable || !cart.couponValid
           ? <button className="button button-primary" type="button" disabled>ادامه به تسویه‌حساب</button>
-          : <Link className="button button-primary" href="/checkout">ادامه به تسویه‌حساب <Icon name="arrow" size={18} /></Link>}
+          : <Link className="button button-primary" href={`/checkout?shipping=${cart.method}`}>ادامه به تسویه‌حساب <Icon name="arrow" size={18} /></Link>}
         {hasUnavailable && <p className="out-of-stock">تعداد کالاهای ناموجود را اصلاح کنید یا آن‌ها را حذف کنید.</p>}
       </aside>
     </div>}
+    {cart?.complements.length > 0 && <section className="account-panel cart-complements" aria-label="محصولات مکمل">
+      <h2>محصولات مکمل</h2>
+      <ul className="order-items">{cart.complements.map((item) => <li key={item.slug}>
+        <Link className="account-text-button" href={`/product/${encodeURIComponent(item.slug)}`}>{item.title}</Link> · {priceDisplay(item.price)}
+      </li>)}</ul>
+    </section>}
   </>;
 }
 
-export function CheckoutForm({ addresses, shippingOptions }) {
+export function CheckoutForm({ addresses, shippingOptions, initialShipping }) {
   const [addressId, setAddress] = useState(addresses[0].id);
-  const [shipping, setShipping] = useState(shippingOptions[0].id);
+  const selectedAddress = addresses.find((address) => address.id === addressId);
+  const [shipping, setShipping] = useState(initialShipping ?? shippingOptions[0].id);
   const [quote, setQuote] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const pendingRequest = useRef(null);
+  const submitting = useRef(false);
+  const summaryTitle = useRef(null);
   const router = useRouter();
+
+  useEffect(() => {
+    if (quote) summaryTitle.current?.focus();
+  }, [quote]);
 
   async function submit(event) {
     event.preventDefault();
+    if (submitting.current) return;
+    submitting.current = true;
     setBusy(true);
     setError("");
     try {
@@ -178,26 +272,37 @@ export function CheckoutForm({ addresses, shippingOptions }) {
       if (["QUOTE_CHANGED", "OUT_OF_STOCK", "ADDRESS_NOT_FOUND", "EMPTY_CART"].includes(error.message)) setQuote(null);
       setError(statusText(error));
     } finally {
+      submitting.current = false;
       setBusy(false);
     }
   }
   return <form className="checkout-grid" onSubmit={submit}>
     <div className="account-panel account-form">
-      <label>نشانی ارسال<select value={addressId} disabled={busy} onChange={(event) => { setAddress(event.target.value); setQuote(null); }}>
+      <h2>نشانی و ارسال</h2>
+      <label>نشانی ارسال<select value={addressId} disabled={busy} onChange={(event) => { setAddress(event.target.value); setQuote(null); setError(""); }}>
         {addresses.map((address) => <option value={address.id} key={address.id}>{address.recipient}، {address.city}، {address.street_address}</option>)}
       </select></label>
-      <label>روش ارسال<select value={shipping} disabled={busy} onChange={(event) => { setShipping(event.target.value); setQuote(null); }}>
+      <p className="checkout-address" aria-live="polite">
+        {selectedAddress.province}، {selectedAddress.city}، {selectedAddress.street_address}
+      </p>
+      <label>روش ارسال<select value={shipping} disabled={busy} onChange={(event) => { setShipping(event.target.value); setQuote(null); setError(""); }}>
         {shippingOptions.map((option) => <option value={option.id} key={option.id}>{option.label} · {priceDisplay(option.price)}</option>)}
       </select></label>
-      <Link href="/account/addresses?next=checkout" className="account-text-button">مدیریت نشانی‌ها</Link>
+      <Link href="/cart" className="account-text-button">تغییر کد تخفیف در سبد خرید</Link>
+      <Link href={`/account/addresses?next=checkout&shipping=${shipping}`} className="account-text-button">مدیریت نشانی‌ها</Link>
     </div>
-    <div className="account-panel">
-      <h2>{quote ? "تأیید جمع سفارش" : "خلاصهٔ سفارش"}</h2>
+    <div className="account-panel checkout-review">
+      <h2 ref={summaryTitle} tabIndex={-1}>{quote ? "تأیید جمع سفارش" : "خلاصهٔ سفارش"}</h2>
       {quote ? <div aria-live="polite">
         <ul className="order-items">{quote.lines.map((line) => <li key={line.id}>{line.title} × {number(line.quantity)} · {priceDisplay(BigInt(line.price) * BigInt(line.quantity))}</li>)}</ul>
-        <p>جمع کالاها {priceDisplay(quote.subtotal)}</p>
-        <p>ارسال {priceDisplay(quote.shipping)}</p>
-        <p><strong>مبلغ کل {priceDisplay(quote.total)}</strong></p>
+        <dl className="checkout-totals">
+          <div><dt>جمع کالاها</dt><dd>{priceDisplay(quote.subtotal)}</dd></div>
+          {BigInt(quote.markdown) > 0n && <div><dt>تخفیف لحاظ‌شده در قیمت کالاها</dt><dd>{priceDisplay(quote.markdown)}</dd></div>}
+          <div><dt>تخفیف کوپن</dt><dd>{priceDisplay(quote.discount)}</dd></div>
+          <div><dt>ارسال</dt><dd>{priceDisplay(quote.shipping)}</dd></div>
+          <div><dt>مالیات</dt><dd>{priceDisplay(quote.tax)}</dd></div>
+          <div><dt>مبلغ کل</dt><dd>{priceDisplay(quote.total)}</dd></div>
+        </dl>
       </div> : <p>پیش از پرداخت، قیمت و موجودی دوباره بررسی می‌شود.</p>}
       {error && <p role="alert" className="account-error">{error}</p>}
       <button type="submit" className="button button-primary" disabled={busy}>{busy ? <StoreProgress>در حال بررسی…</StoreProgress> : quote ? "تأیید و رفتن به درگاه" : "محاسبهٔ جمع سفارش"}</button>

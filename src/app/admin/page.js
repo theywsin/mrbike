@@ -46,9 +46,9 @@ export default async function AdminPage({ searchParams }) {
       {recent.length ? <div className="manager-table"><table>
         <thead><tr>{["سفارش", "گیرنده", "وضعیت", "مبلغ", "تاریخ"].map((item) => <th key={item}>{item}</th>)}</tr></thead>
         <tbody>{recent.map((order) => <tr key={order.id}>
-          <td><Link href={`/admin/orders/${order.id}`}><bdi>{order.id.slice(0, 8)}</bdi></Link></td>
-          <td>{order.recipient || "مشتری"}</td><td>{orderStatus(order.status)}</td>
-          <td>{priceDisplay(order.total_irr)}</td><td>{orderDate(order.created_at)}</td>
+          <td data-label="سفارش"><Link href={`/admin/orders/${order.id}`}><bdi>{order.id.slice(0, 8)}</bdi></Link></td>
+          <td data-label="گیرنده">{order.recipient || "مشتری"}</td><td data-label="وضعیت">{orderStatus(order.status)}</td>
+          <td data-label="مبلغ">{priceDisplay(order.total_irr)}</td><td data-label="تاریخ">{orderDate(order.created_at)}</td>
         </tr>)}</tbody>
       </table></div> : <p className="empty-message">هنوز سفارشی ثبت نشده است.</p>}
     </section>

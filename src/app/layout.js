@@ -1,6 +1,7 @@
 import "./globals.css";
 import "./uiverse.css";
 import "./store-custom.css";
+import "./storefront.css";
 import { Footer, Header } from "@/components/store-ui";
 
 export const metadata = {
