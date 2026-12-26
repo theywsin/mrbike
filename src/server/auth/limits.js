@@ -8,7 +8,12 @@ let gatePool;
 function getGatePool() {
   if (!gatePool) {
     // Use a separate pool so a held serialization lock cannot starve Better Auth queries.
-    gatePool = new Pool({ connectionString: process.env.DATABASE_URL, max: 5, connectionTimeoutMillis: 2500 });
+    // Single-connection local databases need a separate store while the gate holds a transaction.
+    gatePool = new Pool({
+      connectionString: process.env.AUTH_LIMITS_DATABASE_URL || process.env.DATABASE_URL,
+      max: 5,
+      connectionTimeoutMillis: 2500,
+    });
     gatePool.on("error", () => console.error("Authentication rate-limit connection failed"));
   }
   return gatePool;

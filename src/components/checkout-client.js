@@ -262,19 +262,19 @@ export function CheckoutForm({ addresses, shippingOptions, initialShipping }) {
         const offer = await send("/api/checkout", { action: "quote", addressId, shipping });
         pendingRequest.current = crypto.randomUUID();
         setQuote(offer);
+      } else {
+        const result = await send("/api/checkout", {
+          action: "order", addressId, shipping, version: quote.version, requestKey: pendingRequest.current,
+        });
+        router.push(result.paymentUrl ?? `/account/orders/${result.orderId}`);
         return;
       }
-      const result = await send("/api/checkout", {
-        action: "order", addressId, shipping, version: quote.version, requestKey: pendingRequest.current,
-      });
-      router.push(result.paymentUrl ?? `/account/orders/${result.orderId}`);
     } catch (error) {
       if (["QUOTE_CHANGED", "OUT_OF_STOCK", "ADDRESS_NOT_FOUND", "EMPTY_CART"].includes(error.message)) setQuote(null);
       setError(statusText(error));
-    } finally {
-      submitting.current = false;
-      setBusy(false);
     }
+    submitting.current = false;
+    setBusy(false);
   }
   return <form className="checkout-grid" onSubmit={submit}>
     <div className="account-panel account-form">
@@ -322,16 +322,19 @@ export function PaymentActions({ orderId, sandboxAuthority }) {
         const { callback } = await send("/api/payment/sandbox", { authority: sandboxAuthority, outcome: action });
         // A full navigation exercises the actual gateway callback redirect sequence.
         window.location.assign(new URL(callback, window.location.origin));
+        return;
       } else {
         const result = await send(`/api/orders/${orderId}/payment`, { action });
-        if (result.paymentUrl) router.push(result.paymentUrl);
-        else router.refresh();
+        if (result.paymentUrl) {
+          router.push(result.paymentUrl);
+          return;
+        }
+        router.refresh();
       }
     } catch (error) {
       setError(statusText(error));
-    } finally {
-      setBusy(false);
     }
+    setBusy(false);
   }
   const options = sandboxAuthority
     ? [["paid", "پرداخت موفق آزمایشی"], ["failed", "پرداخت ناموفق"], ["cancelled", "انصراف در درگاه"]]
