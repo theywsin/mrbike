@@ -5,11 +5,11 @@ import { usePathname } from "next/navigation";
 import { Icon } from "./store-icon";
 
 const pages = [
-  ["/account", "home", "داشبورد"],
-  ["/account/orders", "cart", "سفارش‌های من"],
-  ["/account/addresses", "pin", "نشانی‌های من"],
-  ["/account/profile", "user", "پروفایل کاربری"],
-  ["/account/sessions", "clock", "نشست‌های فعال"],
+  ["/account", "home", "خانه"],
+  ["/account/orders", "cart", "سفارش‌ها"],
+  ["/account/addresses", "pin", "نشانی‌ها"],
+  ["/account/profile", "user", "پروفایل"],
+  ["/account/sessions", "clock", "نشست‌ها"],
   ["/guide", "headset", "راهنمای خرید"],
 ];
 

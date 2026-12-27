@@ -56,7 +56,7 @@ export default async function OrderPage({ params }) {
         {addressText && <p>{addressText}</p>}
         {order.shipments.length ? <ul className="order-items">{order.shipments.map((entry, index) => <li key={index}>
           {entry.method} · {shipmentStatus(entry.status)}
-          {entry.tracking_code && <p>کد رهگیری <bdi dir="ltr">{entry.tracking_code}</bdi></p>}
+          {entry.tracking_code && <p>کد رهگیری <bdi dir="ltr">{entry.tracking_code}</bdi> {/^[0-9]{20,24}$/.test(entry.tracking_code) && <a href="https://tracking.post.ir/" target="_blank" rel="noopener noreferrer">سامانهٔ رهگیری پست</a>}</p>}
         </li>)}</ul> : <p>هنوز اطلاعات ارسالی ثبت نشده است.</p>}
       </section>
       {(canRequest || returns.length > 0) && <section className="account-panel">

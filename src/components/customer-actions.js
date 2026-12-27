@@ -2,7 +2,7 @@
 
 import { useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
-import { localPhone } from "./phone";
+import { asciiDigits, normalizePhone, localPhone } from "./phone";
 
 export function LogoutButton() {
   const router = useRouter();
@@ -91,11 +91,20 @@ export function AddressManager({ addresses, firstCheckoutPhone, shipping }) {
     {editing && <form method="post" className="account-form address-form" key={editing.id ?? "new"} onSubmit={(event) => {
       event.preventDefault();
       const values = Object.fromEntries(new FormData(event.currentTarget));
+      const invalid = !normalizePhone(values.phone) ? "phone" : !/^\d{10}$/.test(asciiDigits(values.postal_code)) ? "postal_code" : null;
+      if (invalid) {
+        const input = event.currentTarget.elements.namedItem(invalid);
+        input.setCustomValidity(invalid === "phone" ? "شمارهٔ موبایل معتبر وارد کنید." : "کد پستی باید ۱۰ رقم باشد.");
+        input.reportValidity();
+        return;
+      }
       save(editing.id ? "PATCH" : "POST", { ...values, id: editing.id });
     }}>
+      {!firstCheckoutPhone && <h2 className="address-wide">{editing.id ? "ویرایش نشانی" : "نشانی جدید"}</h2>}
       {fields.map(([name, label, maxLength, autoComplete]) => {
         const numeric = name === "phone" || name === "postal_code";
         return <label key={name}>{label}<input name={name} defaultValue={name === "phone" ? localPhone(editing.phone) : editing[name]}
+          autoFocus={!firstCheckoutPhone && name === "recipient"} onInput={event => event.currentTarget.setCustomValidity("")}
           maxLength={maxLength} autoComplete={autoComplete} inputMode={numeric ? "numeric" : undefined} dir={numeric ? "ltr" : undefined} required /></label>;
       })}
       <label className="address-wide">نشانی کامل<textarea name="street_address" defaultValue={editing.street_address} maxLength={500} autoComplete="street-address" rows={3} required /></label>
@@ -106,7 +115,7 @@ export function AddressManager({ addresses, firstCheckoutPhone, shipping }) {
       </div>
     </form>}
     {!addresses.length && !editing && <p className="empty-message">هنوز نشانی ثبت نکرده‌اید.</p>}
-    <ul className="account-list">
+    {!editing && <ul className="account-list">
       {addresses.map((entry) => <li key={entry.id} className="account-panel">
         <h2>{entry.recipient}</h2>
         <p>{entry.province}، {entry.city}، {entry.street_address}</p>
@@ -116,10 +125,10 @@ export function AddressManager({ addresses, firstCheckoutPhone, shipping }) {
           <button type="button" className="button button-primary" disabled={busy} onClick={() => save("DELETE", { id: entry.id })}>حذف نشانی</button>
           <button type="button" className="button account-secondary" disabled={busy} onClick={() => setRemoving(null)}>انصراف</button>
         </div> : <div className="account-actions">
-          <button type="button" className="account-text-button" disabled={busy} onClick={() => { setEditing(entry); setError(""); }}>ویرایش</button>
-          <button type="button" className="account-text-button" disabled={busy} onClick={() => { setRemoving(entry.id); setEditing(null); setError(""); }}>حذف</button>
+          <button type="button" className="account-text-button" disabled={busy} onClick={() => { setEditing(entry); setRemoving(null); setMessage(""); setError(""); }}>ویرایش</button>
+          <button type="button" disabled={busy} onClick={() => { setRemoving(entry.id); setEditing(null); setError(""); }} className="button account-secondary">حذف</button>
         </div>}
       </li>)}
-    </ul>
+    </ul>}
   </>;
 }

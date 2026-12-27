@@ -22,8 +22,8 @@ export default async function CouponsPage() {
         <label>نوع تخفیف<select name="kind"><option value="percent">درصدی</option><option value="fixed">مبلغ ثابت</option></select></label>
         <label>مقدار (درصد یا ریال)<input name="value" inputMode="numeric" required /></label>
         <label>حداقل جمع کالاها (ریال)<input name="minimum_irr" inputMode="numeric" defaultValue="0" required /></label>
-        <label>روز شروع به وقت تهران<input name="starts_at" type="date" /></label>
-        <label>آخرین روز اعتبار به وقت تهران<input name="ends_at" type="date" /></label>
+        <label>روز شروع به وقت تهران (شمسی)<input name="starts_at_jalali" dir="ltr" maxLength={10} placeholder="۱۴۰۶/۰۱/۰۱" /></label>
+        <label>آخرین روز اعتبار به وقت تهران (شمسی)<input name="ends_at_jalali" dir="ltr" maxLength={10} placeholder="۱۴۰۶/۰۱/۰۱" /></label>
         <label className="admin-check"><input name="active" type="checkbox" defaultChecked /> فعال</label>
       </AdminForm>
     </section>

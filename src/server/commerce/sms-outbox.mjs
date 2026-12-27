@@ -43,11 +43,15 @@ export async function enqueueOrderSms(client, orderId, kind, event, args) {
   `, [orderId, orderId + ":" + event, kind, JSON.stringify(args)]);
 }
 
+export const limoMarketingConfigured = () => Boolean(process.env.LIMOSMS_API_KEY && /^\+?\d{4,20}$/.test(process.env.LIMOSMS_SENDER ?? ""));
+
 export async function dispatchSms(pool, id = null, transport = fetch) {
   if (process.env.SMS_DELIVERY_ENABLED !== "1") return "unconfigured";
   const settings = await smsSettings(pool);
   const token = settings.token_cipher ? decryptSmsToken(settings.token_cipher) : process.env.MELIPAYAMAK_API_TOKEN;
-  if (!token) return "unconfigured";
+  const limo = limoMarketingConfigured();
+  const limoPatterns = Boolean(process.env.LIMOSMS_API_KEY);
+  if (!token && !limoPatterns) return "unconfigured";
   await pool.query(`
     UPDATE commerce.sms_outbox SET status='review',updated_at=now()
     WHERE status='sending' AND updated_at < now() - interval '5 minutes'
@@ -56,11 +60,16 @@ export async function dispatchSms(pool, id = null, transport = fetch) {
     WITH next AS (
       SELECT o.id FROM commerce.sms_outbox o
       WHERE o.status='queued' AND ($1::uuid IS NULL OR o.id=$1)
+        AND CASE
+          WHEN o.kind='marketing' AND $2::boolean THEN true
+          WHEN $4::jsonb -> o.kind ->> 'provider' = 'limo' THEN $5::boolean
+          ELSE $3::boolean
+        END
       ORDER BY o.created_at,o.id LIMIT 1 FOR UPDATE SKIP LOCKED
     )
     UPDATE commerce.sms_outbox o SET status='sending',updated_at=now()
     FROM next WHERE o.id=next.id RETURNING o.*
-  `, [id]);
+  `, [id, limo, Boolean(token), JSON.stringify(settings.templates), limoPatterns]);
   if (!job) return "empty";
   const template = settings.templates[job.kind];
   const { rows: [user] } = await pool.query(`
@@ -91,18 +100,40 @@ export async function dispatchSms(pool, id = null, transport = fetch) {
     return "cancelled";
   }
   let reference = null;
+  let accepted = false;
   try {
-    const response = await transport("https://console.melipayamak.com/api/send/shared/" + encodeURIComponent(token), {
-      method: "POST", headers: { "Content-Type": "application/json", Accept: "application/json" },
-      body: JSON.stringify({ bodyId: template.pattern, to: "0" + job.phone.slice(3), args: job.arguments }),
-      redirect: "error", cache: "no-store", signal: AbortSignal.timeout(7000),
-    });
-    const data = await response.json();
-    if (response.ok && /^[1-9]\d{0,30}$/.test(String(data?.recId))) reference = String(data.recId);
+    if (job.kind === "marketing" && limo) {
+      const response = await transport("https://api.limosms.com/api/sendsms", {
+        method: "POST", headers: { "Content-Type": "application/json", ApiKey: process.env.LIMOSMS_API_KEY },
+        body: JSON.stringify({ Message: job.arguments[0], SenderNumber: process.env.LIMOSMS_SENDER, MobileNumber: ["0" + job.phone.slice(3)] }),
+        redirect: "error", cache: "no-store", signal: AbortSignal.timeout(7000),
+      });
+      const result = await response.json();
+      const id = result?.MessageId?.[0];
+      if (response.ok && result.Success === true && /^[1-9]\d{0,30}$/.test(String(id))) reference = String(id);
+    } else if (template.provider === "limo") {
+      const response = await transport("https://api.limosms.com/api/sendpatternmessage", {
+        method: "POST", headers: { "Content-Type": "application/json", ApiKey: process.env.LIMOSMS_API_KEY },
+        body: JSON.stringify({
+          OtpId: template.pattern, ReplaceToken: job.arguments.map(String), MobileNumber: "0" + job.phone.slice(3), Send: true,
+        }),
+        redirect: "error", cache: "no-store", signal: AbortSignal.timeout(7000),
+      });
+      const result = await response.json();
+      accepted = response.ok && result?.Success === true;
+    } else {
+      const response = await transport("https://console.melipayamak.com/api/send/shared/" + encodeURIComponent(token), {
+        method: "POST", headers: { "Content-Type": "application/json", Accept: "application/json" },
+        body: JSON.stringify({ bodyId: template.pattern, to: "0" + job.phone.slice(3), args: job.arguments }),
+        redirect: "error", cache: "no-store", signal: AbortSignal.timeout(7000),
+      });
+      const data = await response.json();
+      if (response.ok && /^[1-9]\d{0,30}$/.test(String(data?.recId))) reference = String(data.recId);
+    }
   } catch {
     // When the provider outcome is uncertain, an automatic retry could send the message twice.
   }
-  const status = reference ? "accepted" : "review";
+  const status = accepted || reference ? "accepted" : "review";
   await pool.query("UPDATE commerce.sms_outbox SET status=$2,provider_ref=$3,updated_at=now() WHERE id=$1", [job.id, status, reference]);
   return status;
 }

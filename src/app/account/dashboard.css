@@ -1,139 +1,109 @@
 body:has(.customer-dashboard) { background: var(--surface); }
-.customer-dashboard, .customer-overview, .customer-middle { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; }
-.customer-main, .customer-sidebar, .customer-card { min-width: 0; }
-.customer-sidebar {
-  overflow: hidden;
-  border-radius: 1.1rem;
-  background: #171717;
-  color: #fff;
-  padding: .85rem;
+.customer-dashboard, .customer-overview, .profile-grid {
+  display: grid; grid-template-columns: minmax(0,1fr); gap: 1rem; align-content: start;
 }
-.customer-identity { display: flex; flex-wrap: wrap; align-items: center; gap: .55rem; padding: .35rem; }
-.customer-identity > span {
-  display: grid; place-items: center; border-radius: 50%; width: 3rem; height: 3rem;
-  background: #343434; color: #fff;
+.customer-dashboard { align-items: start; --soft: color-mix(in srgb,var(--accent) 9%,var(--panel)); }
+.customer-dashboard :is(a, button, input, textarea, select) { scroll-margin-block: 9rem 7rem; }
+.customer-dashboard :is(a, button, input, textarea, select):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.customer-dashboard :is(a, button) { min-height: 2.75rem; }
+.customer-dashboard .button { max-width: 100%; }
+.customer-sidebar, .customer-stat, .customer-shortcuts, .customer-main :is(.account-panel,.address-form,.customer-empty,.customer-orders) {
+  background: var(--panel); border: 1px solid var(--border); border-radius: 1rem; min-width: 0;
 }
-.customer-identity bdi { color: #e2e2e2; font-size: .85rem; }
-.customer-sidebar nav { display: flex; gap: .35rem; overflow-x: auto; margin-block: .75rem; }
-.customer-sidebar nav a { display: flex; align-items: center; gap: .65rem; padding: .65rem .75rem; border-radius: .65rem; white-space: nowrap; }
-.customer-sidebar nav a:hover { background: #343434; }
-.customer-sidebar nav a[aria-current] { background: #c92c1e; color: white; }
-.customer-sidebar nav svg { flex: none; }
-.customer-logout { border-block-start: 1px solid #444; padding-block-start: .65rem; }
-.customer-logout .account-secondary { background: transparent; color: #fff; border-color: #666; }
-.customer-sidebar-art { display: none; }
+.customer-sidebar { display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: center; padding: .75rem; gap: .75rem; }
+.customer-identity { display: grid; grid-template-columns: auto minmax(0,1fr); column-gap: .65rem; align-items: center; }
+.customer-identity strong { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-weight: 800; }
+.customer-identity > span, .customer-symbol {
+  display: grid; place-items: center; border-radius: .8rem; background: var(--soft); color: var(--accent);
+  width: 2.5rem; aspect-ratio: 1; grid-row: span 2;
+}
+.customer-identity > span { background: #202020; color: white; }
+.customer-identity bdi { color: var(--muted); font-size: .85rem; justify-self: start; }
+.customer-sidebar nav { grid-row: 2; grid-column: 1/-1; display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: .5rem; }
+.customer-sidebar nav a, .customer-shortcuts a, .order-filters a {
+  display: flex; align-items: center; justify-content: center; gap: .5rem; padding: .5rem .25rem;
+  font-size: .84rem; border-radius: .65rem; text-align: center;
+}
+.customer-sidebar nav a { flex-direction: column; gap: .25rem; }
+.customer-sidebar nav svg { width: 1.2rem; height: 1.2rem; }
+.customer-sidebar nav a:hover, .customer-shortcuts a:hover, .order-filters a:hover, .customer-orders a:hover { background: var(--surface); }
+.customer-sidebar nav a[aria-current], .order-filters a[aria-current] { color: var(--accent); background: var(--soft); font-weight: 800; box-shadow: inset 0 0 0 1px currentColor; }
+.customer-logout .button { padding: .45rem .65rem; font-size: .8rem; }
 .customer-hero {
-  min-height: 15rem; display: flex; align-items: end;
-  border-radius: 1.05rem; overflow: hidden; padding: clamp(1.15rem, 4vw, 3rem);
-  background: linear-gradient(90deg, #0a0a0a12, #0a0a0ad9 82%), url("/mrbike-hero.webp") 45% center / cover no-repeat #141414;
-  color: #fff;
+  display: flex; align-items: start; justify-content: center; flex-direction: column; gap: .85rem; color: white;
+  padding: clamp(1.1rem,3vw,2rem); border-radius: 1rem;
+  background: linear-gradient(90deg,#12121210,#121212ed 85%),url("/mrbike-hero.webp") 40% 55% / cover #141414;
 }
-.customer-hero h1 { font-size: clamp(2.4rem, 6vw, 4rem); line-height: 1.15; font-weight: 900; }
-.customer-hero h1 span { color: #ff7468; }
-.customer-hero p { margin-block: .6rem 1rem; font-weight: 600; }
-.customer-hero a, .customer-discover a { gap: .45rem; }
-.customer-stats, .customer-shortcuts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; }
-.customer-card, .customer-stat, .customer-shortcuts a {
-  background: var(--panel); border: 1px solid var(--border);
-  border-radius: 1rem; padding: .9rem; box-shadow: 0 3px 10px #0000000a;
+.customer-hero h1 { font-size: clamp(1.4rem,3vw,2rem); font-weight: 900; }
+.customer-hero .button { background: white; color: #181818; font-size: .88rem; }
+.customer-hero .button:hover { background: #ffe3df; }
+.customer-stats { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: .65rem; }
+.customer-stat { display: grid; grid-template-columns: 1fr auto; align-items: center; padding: .85rem; gap: .4rem; }
+.customer-stat:hover { border-color: var(--accent); }
+.customer-symbol { grid-row: 1; grid-column: 2; width: 2rem; }
+.customer-stat strong { grid-area: 1/1; font-size: 1.5rem; font-weight: 850; }
+.customer-stat small { grid-column: 1/-1; font-size: .85rem; color: var(--muted); }
+.customer-shortcuts { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); padding: .5rem; gap: .5rem; }
+.customer-shortcuts a { flex-direction: column; }
+.customer-shortcuts svg { color: var(--accent); }
+.customer-main { min-width: 0; display: grid; grid-template-columns: minmax(0,1fr); gap: 1rem; align-content: start; }
+.customer-main .page-title { font-size: clamp(1.4rem,3vw,1.9rem); margin: 0; }
+.customer-main :is(.account-panel,.address-form) { padding: clamp(1rem,2vw,1.5rem); gap: .85rem; line-height: 1.85; }
+.customer-main .account-panel h2 { font-size: 1.06rem; }
+.customer-main .account-panel .order-items { padding-block: .75rem; border-block: 1px solid var(--border); }
+.customer-main .account-text-button, .customer-main .order-items a { display: inline-flex; align-items: center; gap: .4rem; font-size: .88rem; justify-self: start; }
+.customer-main .order-items a { color: var(--accent); text-decoration: underline; }
+.customer-main .account-actions, .customer-main .address-form { margin: 0; }
+.customer-main .account-actions button { padding-inline: 1rem; }
+.customer-main .account-actions > .button-primary { background: #b7281c; }
+.customer-main .account-actions > .button:only-child { background: var(--color-brand-red); }
+.customer-main :is(.account-panel,.account-form,.account-list) { grid-template-columns: minmax(0,1fr); }
+.customer-main :is(label,input,textarea,select,form,dl) { min-width: 0; }
+.customer-main :is(input,textarea,select) { font-size: 1rem; }
+.customer-main select { padding: .55rem; background: var(--panel); border: 1px solid var(--field-border); border-radius: .5rem; }
+.customer-main .account-form .preference-row { display: flex; align-items: center; gap: .75rem; min-height: 3rem; cursor: pointer; font-weight: 500; }
+.customer-main .preference-row input { flex: none; width: 1.25rem; height: 1.25rem; min-height: 0; padding: 0; accent-color: var(--accent); }
+.profile-phone { border-block-start: 1px solid var(--border); padding-block-start: 1rem; }
+.profile-phone dt, .tracking-panel small { color: var(--muted); font-size: .9rem; font-weight: 400; }
+.profile-phone dd { font-weight: 750; margin: .25rem 0 0; }
+.tracking-panel { max-width: 36rem; }
+.customer-heading, .order-filters { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
+.customer-heading { justify-content: space-between; }
+.order-filters a { background: var(--panel); padding-inline: .65rem; }
+.customer-empty { display: grid; justify-items: center; gap: .8rem; padding: 1.5rem .65rem; text-align: center; }
+.customer-empty > svg { color: var(--muted); }
+.customer-main [data-slot="card-content"] > * { border: none; }
+.customer-orders li + li { border-block-start: 1px solid var(--border); }
+.customer-orders a { display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: center; gap: .75rem .4rem; padding: 1rem .75rem; font-size: .85rem; border-radius: .75rem; overflow-wrap: anywhere; }
+.customer-orders a > :nth-child(even) { justify-self: end; }
+.customer-orders a > :nth-child(3) { color: var(--muted); }
+.customer-orders a > svg { display: none; }
+.customer-order-status { border-radius: 1rem; padding: .3rem .6rem; background: var(--surface); font-size: .8rem; width: fit-content; }
+.customer-order-status[data-status="pending"] { background: #fff0d6; color: #824608; }
+.customer-order-status[data-status="paid"], .order-row .customer-order-status { background: #daf1e3; color: #125631; }
+@media (max-width: 39.99rem) {
+  .customer-dashboard.store-container { width: calc(100% - 1.25rem); padding-block: .75rem calc(6rem + env(safe-area-inset-bottom)); }
+  .customer-main .account-form > .button, .customer-main .account-actions > .button:only-child { width: 100%; }
+  .customer-main .account-actions > .button { flex: 1 1 auto; }
+  .customer-main [data-slot="card-content"] .customer-orders a { padding-inline: 0; }
+  .customer-shortcuts a { font-size: .78rem; }
 }
-.customer-stat { display: flex; gap: .5rem; align-items: center; }
-.customer-stat strong, .customer-stat small { display: block; }
-.customer-stat strong { font-size: 1.35rem; font-weight: 850; }
-.customer-stat small { font-size: .82rem; color: var(--muted); line-height: 1.45; }
-.customer-symbol {
-  border-radius: 50%; flex: none; width: clamp(2rem, 5vw, 3rem); aspect-ratio: 1;
-  display: grid; place-items: center; color: var(--accent);
-  background: color-mix(in srgb, var(--accent) 12%, var(--panel));
-}
-.customer-heading { display: flex; justify-content: space-between; gap: .65rem; align-items: center; margin-block-end: .65rem; }
-.customer-heading h2 { font-size: 1.03rem; font-weight: 800; border-inline-start: .22rem solid var(--accent); padding-inline-start: .55rem; }
-.customer-heading a { color: var(--accent); font-size: .84rem; }
-.customer-table { overflow-x: auto; }
-.customer-table table { width: 100%; text-align: start; white-space: nowrap; border-collapse: collapse; }
-.customer-table :is(th, td) { text-align: start; padding: .65rem; border-block-end: 1px solid var(--border); }
-.customer-table th { background: var(--surface); }
-.customer-table td a { text-decoration: underline; text-underline-offset: .2em; }
-.customer-order-status { display: inline-block; border-radius: 1rem; padding: .2rem .55rem; background: var(--surface); }
-.customer-order-status[data-status="pending"] { background: #dceeff; color: #084e84; }
-.customer-order-status[data-status="paid"] { background: #daf1e3; color: #125631; }
-.customer-no-orders { color: var(--muted); padding-block: 1.25rem; }
-.customer-discover {
-  min-height: 11rem; padding: 1.1rem; border-radius: 1rem; color: #fff;
-  display: flex; flex-direction: column; justify-content: end; align-items: start; gap: .65rem;
-  background: linear-gradient(0deg,#0a0a0a 0%,#0a0a0a22 100%), url("/mrbike-catalog.webp") center / cover no-repeat #171717;
-}
-.customer-discover h2 { font-weight: 800; }
-.customer-discover .account-secondary { background: #fff; color: #171717; }
-.customer-shortcuts a { display: grid; justify-items: center; gap: .55rem; text-align: center; }
-.customer-stat:hover, .customer-shortcuts a:hover { border-color: var(--accent); }
-@media (min-width: 48rem) {
-  .customer-stats, .customer-shortcuts { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-  .customer-hero { min-height: 19rem; align-items: center; }
+@media (min-width: 40rem) {
+  .customer-sidebar nav { grid-template-columns: repeat(6,minmax(0,1fr)); }
+  .customer-stats { grid-template-columns: repeat(4,minmax(0,1fr)); gap: 1rem; }
+  .customer-shortcuts a { flex-direction: row; font-size: .95rem; }
+  .customer-orders a { grid-template-columns: 1.1fr 1fr 1fr 1.2fr auto; font-size: .93rem; }
+  .customer-orders a > svg { display: block; }
+  .customer-orders a > :nth-child(2) { justify-self: start; }
+  .customer-main .address-form, .profile-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .customer-main .address-wide { grid-column: 1/-1; }
 }
 @media (min-width: 62rem) {
-  .customer-dashboard { grid-template-columns: 13.5rem minmax(0, 1fr); align-items: stretch; }
-  .customer-sidebar { display: flex; flex-direction: column; }
-  .customer-identity { display: grid; justify-items: start; padding: .75rem; }
-  .customer-sidebar nav { display: grid; overflow: visible; }
-  .customer-sidebar-art { display: block; min-height: 8rem; margin-block-start: auto; border-radius: .65rem; background: linear-gradient(#171717, transparent), url("/mrbike-hero.webp") 30% center / cover; }
-  .customer-middle { grid-template-columns: minmax(0, 2.4fr) minmax(0, 1fr); }
+  .customer-dashboard { grid-template-columns: 15rem minmax(0,1fr); gap: 1.5rem; }
+  .customer-sidebar { grid-template-columns: minmax(0,1fr); padding: 1rem; gap: 1rem; }
+  .customer-identity { border-block-end: 1px solid var(--border); padding-block-end: 1rem; }
+  .customer-sidebar nav { grid-template-columns: 1fr; }
+  .customer-sidebar nav a { flex-direction: row; justify-content: start; gap: .75rem; padding: .75rem; font-size: .96rem; }
+  .customer-logout .button { width: 100%; font-size: .92rem; }
+  .customer-stat { padding: 1.1rem; }
 }
-
-@media (max-width: 47.99rem) {
-  .customer-dashboard { width: min(100% - 1.25rem, 80rem); gap: .75rem; padding-block-start: .75rem; }
-  .customer-sidebar { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .65rem; padding: .7rem; }
-  .customer-identity { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: .5rem; row-gap: 0; padding: 0; }
-  .customer-identity > span { grid-row: span 2; width: 2.45rem; height: 2.45rem; }
-  .customer-identity bdi { justify-self: start; }
-  .customer-sidebar nav { grid-row: 2; grid-column: 1 / -1; margin: 0; scrollbar-width: thin; }
-  .customer-sidebar nav a { padding: .5rem .65rem; }
-  .customer-sidebar nav svg { width: 1rem; }
-  .customer-logout { border: 0; padding: 0; align-self: center; }
-  .customer-logout button { font-size: .75rem; padding: .35rem .5rem; min-height: 2.35rem; }
-  .customer-hero { min-height: 12.5rem; background-position: 55% center; }
-  .customer-hero p { font-size: .86rem; }
-  .customer-stats { gap: .5rem; }
-  .customer-stat { padding: .6rem; }
-  .customer-stat small { overflow-wrap: anywhere; }
-  .customer-table { overflow: visible; }
-  .customer-table table { display: block; white-space: normal; }
-  .customer-table thead { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
-  .customer-table tbody { display: grid; gap: .55rem; }
-  .customer-table tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); border: 1px solid var(--border); border-radius: .65rem; }
-  .customer-table td { min-width: 0; overflow-wrap: anywhere; border: 0; padding: .5rem; font-size: .82rem; }
-  .customer-table td::before { content: attr(data-label); display: block; color: var(--muted); font-size: .72rem; margin-block-end: .12rem; }
-}
-
-.customer-main :is(.account-panel, .address-form) {
-  min-width: 0;
-  background: var(--panel);
-  padding: clamp(1rem, 2vw, 1.5rem);
-  line-height: 1.85;
-}
-.customer-main .account-panel h2 { font-size: 1.075rem; }
-.customer-main .account-panel .order-items { padding-block: .75rem; border-block: 1px solid var(--border); }
-.customer-main .account-panel p > strong:only-child { font-size: 1.1rem; }
-.customer-main > .account-text-button { display: inline-flex; align-items: center; margin-block-end: .5rem; }
-.customer-sidebar nav a { min-height: 2.75rem; }
-.customer-main .address-form :is(label, input, textarea) { min-width: 0; }
-@media (max-width: 47.99rem) {
-  .customer-logout button { min-height: 2.75rem; }
-  .customer-main .order-row > .button { width: 100%; }
-  .customer-main .account-actions { gap: .65rem; }
-  .customer-main .account-actions > .button { flex: 1 1 auto; }
-}
-
-.customer-dashboard { align-content: start; }
-.customer-main .account-panel { gap: .75rem; }
-.customer-main .page-title { font-size: clamp(1.4rem, 3vw, 1.95rem); }
-@media (max-width: 61.99rem) {
-  .customer-sidebar { align-content: start; }
-  .customer-sidebar nav { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .25rem; }
-  .customer-sidebar nav a { flex-direction: column; justify-content: center; white-space: normal; font-size: .8rem; text-align: center; padding: .4rem .1rem; gap: .25rem; }
-}
-
-.profile-panel { max-inline-size: 34rem; }
-.profile-phone { border-block-start: 1px solid var(--border); padding-block-start: 1rem; }
-.profile-phone dt { color: var(--muted); font-size: .9rem; }
-.profile-phone dd { font-weight: 750; margin: .25rem 0 0; }

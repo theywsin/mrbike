@@ -3,7 +3,7 @@ import { getDatabase } from "@/server/db";
 import { audit } from "./access";
 import { integer, invalid, text, uuid } from "./fields";
 import { inTransaction } from "@/server/commerce/reservations.mjs";
-import { dispatchSms, encryptSmsToken, smsId, smsKinds } from "@/server/commerce/sms-outbox.mjs";
+import { dispatchSms, limoMarketingConfigured, encryptSmsToken, smsId, smsKinds } from "@/server/commerce/sms-outbox.mjs";
 
 export async function saveSmsSettings(actor, input) {
   const replacement = text(input.token, 500, true);
@@ -15,8 +15,8 @@ export async function saveSmsSettings(actor, input) {
     const enabled = input[kind + "_enabled"] === "on";
     const raw = text(input[kind + "_pattern"], 12, true);
     const pattern = raw ? Number(integer(raw, 2147483647n)) : null;
-    if (enabled && !pattern) invalid();
-    return [kind, { enabled, pattern }];
+    if (enabled && !pattern && !(kind === "marketing" && limoMarketingConfigured())) invalid();
+    return [kind, { enabled, pattern, provider: input[kind + "_provider"] === "limo" ? "limo" : "melipayamak" }];
   }));
   return inTransaction(getDatabase(), async (client) => {
     await client.query("UPDATE commerce.sms_settings SET templates=$2,token_cipher=coalesce($3,token_cipher) WHERE id=$1", [smsId, templates, cipher]);

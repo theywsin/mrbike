@@ -9,10 +9,11 @@ export default async function TrackOrderPage({ searchParams }) {
   const code = typeof values.code === "string" ? values.code.trim().slice(0, 36) : "";
   const order = code ? await findCustomerTrackingOrder(user.id, code) : null;
   return <>
+    <Link className="account-text-button" href="/account/orders">بازگشت به سفارش‌ها</Link>
     <h1 className="page-title">پیگیری سفارش</h1>
-    <section className="account-panel">
+    <section className="account-panel tracking-panel">
       <form className="account-form" action="/account/orders/track">
-        <label>شمارهٔ سفارش<input name="code" dir="ltr" maxLength={36} defaultValue={code} required /></label>
+        <label>شمارهٔ سفارش<small>کد ۸ کاراکتری یا شمارهٔ کامل روی رسید را وارد کنید.</small><input name="code" autoCapitalize="none" spellCheck={false} dir="ltr" maxLength={36} defaultValue={code} required /></label>
         <button className="button button-primary">جست‌وجو</button>
       </form>
       {order ? <Link className="button account-secondary" href={"/account/orders/" + order}>مشاهدهٔ وضعیت و تاریخچهٔ سفارش</Link> :

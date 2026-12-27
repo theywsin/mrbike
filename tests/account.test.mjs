@@ -165,7 +165,17 @@ test("OTP and ownership through Next.js, Better Auth and PostgreSQL", { timeout:
     VALUES ($1, 'test', 'paid', '{"city":"بابل"}', 6000000, 100000, now()) RETURNING id
   `, [user.id]);
   await db.query("INSERT INTO commerce.shipments (order_id, method, status, tracking_code) VALUES ($1, 'پست', 'shipped', 'TRACK-OWNER')", [order.id]);
-  assert.match(await (await request("/account/orders", { cookie: owner })).text(), /جزئیات سفارش/);
+  const detailLink = `href="/account/orders/${order.id}"`;
+  for (const suffix of ["", "?status=paid", "?status=unknown"]) {
+    const list = await request("/account/orders" + suffix, { cookie: owner });
+    assert.equal(list.status, 200);
+    assert.ok((await list.text()).includes(detailLink));
+  }
+  for (const [status, cookie] of [["pending", owner], ["paid", other]]) {
+    const list = await request("/account/orders?status=" + status, { cookie });
+    assert.equal(list.status, 200);
+    assert.ok(!(await list.text()).includes(detailLink));
+  }
   assert.match(await (await request(`/account/orders/${order.id}`, { cookie: owner })).text(), /TRACK-OWNER/);
   assert.equal((await request(`/account/orders/${order.id}`, { cookie: other })).status, 404);
   assert.equal((await request(path, { method: "DELETE", cookie: owner, data: { id } })).status, 200);

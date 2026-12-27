@@ -14,12 +14,11 @@ export default async function AccountLayout({ children }) {
     <aside className="customer-sidebar">
       <div className="customer-identity">
         <span><Icon name="user" size={28} /></span>
-        <strong>حساب مستربایک</strong>
+        <strong><bdi>{user.name}</bdi></strong>
         <bdi dir="ltr">{localPhone(user.phone)}</bdi>
       </div>
       <CustomerNavigation admin={user.role === "admin"} />
       <div className="customer-logout"><LogoutButton /></div>
-      <div className="customer-sidebar-art" aria-hidden="true" />
     </aside>
     <div className="customer-main">{children}</div>
   </div>;

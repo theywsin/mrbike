@@ -30,6 +30,9 @@ export default async function SmsAdmin({ searchParams }) {
           <label>جایگزینی توکن کنسول ملی‌پیامک<input name="token" type="password" autoComplete="new-password" maxLength={500} /></label>
           {Object.entries(smsKinds).map(([kind,label]) => <fieldset className="account-form" key={kind}>
             <legend>{label}</legend>
+            {kind !== "marketing" && <label>سرویس الگو<select name={kind + "_provider"} defaultValue={settings.templates[kind]?.provider ?? "melipayamak"}>
+              <option value="melipayamak">ملی‌پیامک</option><option value="limo">لیمو اس‌ام‌اس</option>
+            </select></label>}
             <label>شناسه الگوی تأییدشده<input name={kind + "_pattern"} inputMode="numeric" defaultValue={settings.templates[kind]?.pattern ?? ""} /></label>
             <label className="admin-check"><input name={kind + "_enabled"} type="checkbox" defaultChecked={settings.templates[kind]?.enabled} /> فعال</label>
           </fieldset>)}

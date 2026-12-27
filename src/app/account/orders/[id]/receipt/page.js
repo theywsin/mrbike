@@ -48,9 +48,9 @@ export default async function ReceiptPage({ params }) {
           <thead><tr>{["کالا", "تعداد", "قیمت واحد", "جمع"].map((label) => <th scope="col" key={label}>{label}</th>)}</tr></thead>
           <tbody>{order.items.map((item) => <tr key={item.sku}>
             <th scope="row">{item.title} <OrderVariant attributes={item.attributes} /><small><bdi dir="ltr">{item.sku}</bdi></small></th>
-            <td>{number(item.quantity)}</td>
-            <td><Price rial={item.unit_price_irr} /></td>
-            <td><Price rial={BigInt(item.unit_price_irr) * BigInt(item.quantity)} /></td>
+            <td data-label="تعداد">{number(item.quantity)}</td>
+            <td data-label="قیمت واحد"><Price rial={item.unit_price_irr} /></td>
+            <td data-label="جمع"><Price rial={BigInt(item.unit_price_irr) * BigInt(item.quantity)} /></td>
           </tr>)}</tbody>
         </table>
       </div>

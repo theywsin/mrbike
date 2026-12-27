@@ -48,12 +48,12 @@ export function parseAddress(input) {
   return [recipient, phone, province, city, postalCode, street];
 }
 
-export async function customerOrders(userId, page) {
+export async function customerOrders(userId, page, status = null) {
   const pageSize = 20;
   const { rows } = await getDatabase().query(`
     SELECT id, status, total_irr, created_at FROM commerce.orders
-    WHERE user_id = $1 ORDER BY created_at DESC, id LIMIT $2 OFFSET $3
-  `, [userId, pageSize + 1, (page - 1) * pageSize]);
+    WHERE user_id = $1 AND ($4::text IS NULL OR status = $4) ORDER BY created_at DESC, id LIMIT $2 OFFSET $3
+  `, [userId, pageSize + 1, (page - 1) * pageSize, status]);
   return { orders: rows.slice(0, pageSize), more: rows.length > pageSize };
 }
 
