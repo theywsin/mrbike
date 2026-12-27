@@ -52,14 +52,21 @@ async function isDemo() {
   return !rows[0].present;
 }
 
-export async function categories({ withCover = false } = {}) {
+export async function categories({ withCover = false, storefrontOnly = false } = {}) {
   if (await isDemo()) return demoCategories;
   const { rows } = await getDatabase().query(`SELECT c.slug, c.name, c.description, c.seo_title, c.seo_description, c.seo_data, c.filter_keys, ${withCover ? `coalesce(c.image_key, (
     SELECT media.storage_key FROM commerce.products product
     JOIN commerce.product_media media ON media.product_id = product.id
     WHERE product.category_id = c.id AND product.active AND product.source IS DISTINCT FROM 'mrbike-sample'
     ORDER BY product.created_at DESC, product.id, media.position LIMIT 1
-  ))` : "c.image_key"} AS image_key, c.image_alt, parent.slug AS parent_slug FROM commerce.categories c LEFT JOIN commerce.categories parent ON parent.id = c.parent_id ORDER BY c.position, c.name, c.id`);
+  ))` : "c.image_key"} AS image_key, c.image_alt, parent.slug AS parent_slug FROM commerce.categories c LEFT JOIN commerce.categories parent ON parent.id = c.parent_id
+    WHERE NOT $1::boolean OR c.id IN (
+      WITH RECURSIVE visible(id) AS (
+        SELECT category_id FROM commerce.products WHERE active AND source IS DISTINCT FROM 'mrbike-sample'
+        UNION
+        SELECT ancestor.parent_id FROM commerce.categories ancestor JOIN visible ON visible.id = ancestor.id
+      ) SELECT id FROM visible
+    ) ORDER BY c.position, c.name, c.id`, [storefrontOnly]);
   return rows.map((item) => ({ ...item, art: demoCategories.find(({ slug }) => slug === item.slug)?.art }));
 }
 
@@ -103,7 +110,7 @@ export async function searchCatalog(input = {}) {
       SELECT child.id FROM commerce.categories child JOIN category_tree parent ON child.parent_id = parent.id
     ), filtered AS (
       SELECT ${cardFields(true)}${popularity ? ", ratings.review_count::int AS review_count, ratings.average::float AS average_rating" : ""},
-        row_number() OVER (ORDER BY ${order}, p.id) AS position
+        row_number() OVER (ORDER BY ${input.availableFirst ? "coalesce(v.in_stock, false) DESC," : ""} ${order}, p.id) AS position
       ${productTables(`AND (NOT $7 OR variant.compare_at_irr IS NOT NULL)
         AND ($8::bigint IS NULL OR variant.price_irr >= $8)
         AND ($9::bigint IS NULL OR variant.price_irr <= $9)

@@ -96,3 +96,24 @@
   .store-home .hero[data-scene="studio"] .hero-title { font-size: clamp(2.2rem,4.35vw,4rem); }
   .hero-stage { position: absolute; inset: 3% auto auto 1%; width: 50%; height: 88%; margin: 0; }
 }
+
+@media (max-width: 47.99rem) {
+  .store-home .hero[data-scene] { margin-inline: auto; width: calc(100% - 1.5rem); border-radius: 1.1rem; }
+  .store-home .hero[data-scene] .hero-inner { min-height: 14rem; width: calc(100% - 1.75rem); }
+  .store-home .hero[data-scene] .hero-copy { padding: .85rem 0 .25rem; max-width: none; }
+  .store-home .hero[data-scene] .hero-brand { display: none; }
+  .store-home .hero[data-scene="studio"] .hero-message {
+    display: grid; grid-template-columns: 46% minmax(0,1fr); align-items: center; text-align: start;
+  }
+  .store-home .hero[data-scene="studio"] .hero-title { font-size: clamp(1.3rem, 5.7vw, 2rem); align-self: end; }
+  .store-home .hero[data-scene="studio"] .hero-title span { display: block; }
+  .store-home .hero[data-scene="studio"] .hero-description { align-self: start; font-size: .79rem; line-height: 1.75; }
+  .store-home .hero[data-scene="studio"] .hero-stage {
+    grid-area: 1/2/3/3; height: clamp(7rem,34vw,12rem); margin: 0 -.3rem 0 -.7rem;
+  }
+  .store-home .hero[data-scene="studio"] .hero-actions { grid-column: 1/-1; margin-block-start: .55rem; gap: .5rem; }
+  .store-home .hero[data-scene] .hero-actions .button { padding-inline: .65rem; font-size: .86rem; flex: 1; }
+  .store-home .hero[data-scene] .hero-guide { justify-content: center; flex: .8; }
+  .store-home .hero[data-scene] .hero-slide-controls { position: static; max-width: none; justify-content: center; margin: 0; }
+  .store-home .hero[data-scene="photo"] .hero-inner { min-height: 16rem; }
+}

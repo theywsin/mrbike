@@ -18,8 +18,8 @@ export const metadata = { alternates: { canonical: "/" } };
 
 export default async function HomePage() {
   const [sections, catalog, sale, best, popular, brandList, campaigns, selected, reviews, settings, journal] = await Promise.all([
-    categories({ withCover: true }),
-    searchCatalog({ storefrontOnly: true }),
+    categories({ withCover: true, storefrontOnly: true }),
+    searchCatalog({ storefrontOnly: true, availableFirst: true }),
     searchCatalog({ storefrontOnly: true, discounted: true }),
     searchCatalog({ storefrontOnly: true, sort: "best-selling" }),
     searchCatalog({ storefrontOnly: true, sort: "popular", minRating: 1 }),
@@ -31,12 +31,12 @@ export default async function HomePage() {
     <div className="store-home">
       {show("hero") && <HomeHero key={campaigns.map(({ id, remaining_ms }) => `${id}:${remaining_ms}`).join(",")}
         campaigns={campaigns} slideSeconds={settings.slideSeconds} />}
+      {show("search") && <div className="store-container home-search"><QuickSearch /></div>}
       <div className="store-container home-content">
-        {show("search") && <QuickSearch />}
         <section hidden={!show("categories")} id="categories" className="home-section categories-section">
           <div className="section-heading">
             <h2>{titles.categories}</h2>
-            <Link href="/shop">همه محصولات <Icon name="arrow" size={18} /></Link>
+            <Link href="/shop">فروشگاه <Icon name="arrow" size={18} /></Link>
           </div>
           {sections.length ? (
             <HomeRail className="category-grid" label={titles.categories}>
@@ -57,10 +57,10 @@ export default async function HomePage() {
           </HomeRail>
         </section>}
 
-        <section hidden={!show("latest")} className="home-section featured-section">
+        <section hidden={!show("latest")} id="latest-products" className="home-section featured-section">
           <div className="section-heading">
             <h2>{titles.latest}</h2>
-            <Link href="/shop">مشاهده فروشگاه <Icon name="arrow" size={18} /></Link>
+            <Link href="/shop">همهٔ محصولات <Icon name="arrow" size={18} /></Link>
           </div>
           {catalog.demo && <PreviewNotice />}
           {catalog.products.length ? (

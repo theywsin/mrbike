@@ -3,7 +3,69 @@
 import { useEffect, useRef, useState } from "react";
 import { Icon } from "@/components/store-icon";
 
-export default function HomeRail({ label, className, children }) {
+function AutoRail({ label, className, children }) {
+  const rail = useRef(null);
+
+  useEffect(() => {
+    const row = rail.current;
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
+    let timer;
+    let visible = false;
+    let hovering = false;
+    let pressed = false;
+
+    function schedule() {
+      clearTimeout(timer);
+      if (!visible || document.hidden || reduced.matches || hovering || pressed || row.matches(":focus-within")) return;
+      timer = setTimeout(() => {
+        const end = row.scrollWidth - row.clientWidth;
+        if (end < 2) return;
+        const step = row.firstElementChild.getBoundingClientRect().width + parseFloat(getComputedStyle(row).columnGap);
+        // In RTL, the start is zero and advancing moves toward negative offsets.
+        const offset = Math.abs(row.scrollLeft);
+        row.scrollTo({ left: offset >= end - 1 ? 0 : -Math.min(end, offset + step), behavior: "smooth" });
+        schedule();
+      }, 4500);
+    }
+
+    const observer = new IntersectionObserver(([entry]) => {
+      visible = entry.isIntersecting;
+      schedule();
+    });
+    observer.observe(row);
+    const resize = new ResizeObserver(schedule);
+    resize.observe(row);
+    const controller = new AbortController();
+    const options = { signal: controller.signal, passive: true };
+    row.addEventListener("scroll", schedule, options);
+    row.addEventListener("pointerenter", event => { hovering = event.pointerType === "mouse"; schedule(); }, options);
+    row.addEventListener("pointerleave", () => { hovering = false; schedule(); }, options);
+    row.addEventListener("pointerdown", () => { pressed = true; schedule(); }, options);
+    function release() {
+      if (pressed) { pressed = false; schedule(); }
+    }
+    window.addEventListener("pointerup", release, options);
+    window.addEventListener("pointercancel", release, options);
+    row.addEventListener("focusin", schedule, options);
+    row.addEventListener("focusout", () => { clearTimeout(timer); timer = setTimeout(schedule, 0); }, options);
+    document.addEventListener("visibilitychange", schedule, options);
+    reduced.addEventListener("change", schedule, options);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+      observer.disconnect();
+      resize.disconnect();
+    };
+  }, [children]);
+
+  return <div ref={rail} className={`home-rail ${className}`} role="group" aria-label={label}>{children}</div>;
+}
+
+export default function HomeRail(props) {
+  return ["product-grid", "category-grid"].includes(props.className) ? <AutoRail {...props} /> : <ControlledRail {...props} />;
+}
+
+function ControlledRail({ label, className, children }) {
   const rail = useRef(null);
   const progress = useRef(null);
   const [edges, setEdges] = useState({ previous: false, next: false });

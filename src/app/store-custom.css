@@ -263,3 +263,16 @@ body { min-height: 100dvh; display: flex; flex-direction: column; }
 .product-card-buy .button:disabled { cursor: default; opacity: .65; }
 .cart-icon-link, .dock-icon { position: relative; }
 .cart-quantity-badge { position: absolute; inset-block-start: -.3rem; inset-inline-end: -.3rem; display: grid; place-items: center; min-width: 1.15rem; height: 1.15rem; padding-inline: .15rem; border-radius: 1rem; background: var(--accent); color: white; font-size: .65rem; }
+
+.product-card-buy, .product-card-buy label, .card-buy-actions { min-width: 0; grid-template-columns: minmax(0, 1fr); }
+.product-card-buy select { background: var(--panel); color: var(--ink); font-size: 1rem; }
+.card-buy-actions { display: grid; gap: .5rem; }
+.product-card-buy .card-cart-link { color: var(--ink); background: var(--surface); border: 1px solid var(--border); }
+.product-card-buy .card-cart-link:hover { border-color: var(--accent); }
+.product-card-buy .button { scroll-margin-block: 6rem; }
+.card-buy-actions[data-added] { grid-template-columns: 2.75rem minmax(0, 1fr); }
+.card-buy-actions[data-added] .button-primary { font-size: 1.25rem; padding: 0; }
+.product-card-buy .card-cart-link { padding-inline: .15rem; gap: .15rem; font-size: .78rem; }
+@media (max-width: 23rem) {
+  .product-card-buy .card-cart-link svg { display: none; }
+}

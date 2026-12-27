@@ -9,7 +9,7 @@ import "./showcase.css";
 import { Icon } from "@/components/store-icon";
 
 const fallback = [
-  ["هر مسیر، یک ماجرا", "دوچرخه و تجهیزات برای شهر و کوهستان", "/shop", "مشاهدهٔ فروشگاه"],
+  ["هر مسیر، یک ماجرا", "دوچرخه و تجهیزات برای شهر و کوهستان", "/shop", "خرید از فروشگاه"],
   ["قطعهٔ مناسب را پیدا کن", "جست‌وجو با نام، برند یا کد کالا", "/search", "جست‌وجوی محصولات"],
   ["چه دوچرخه‌ای بخرم؟", "از انتخاب سایز تا نگهداری دوچرخه", "/guide", "راهنمای خرید"],
 ].map(([title, description, href, action_label]) => ({ id: href, title, description, href, action_label }));
@@ -29,7 +29,10 @@ export default function HomeHero({ campaigns, slideSeconds = 0 }) {
   const [selectedId, select] = useState(null);
   const [elapsed, setElapsed] = useState(0);
   const startTouch = useRef(null);
-  const [paused, pause] = useState(false);
+  const [hovered, hover] = useState(false);
+  const [focused, focus] = useState(false);
+  const [stopped, stop] = useState(false);
+  const paused = hovered || focused || stopped;
   const timed = campaigns.some((campaign) => campaign.remaining_ms !== null);
   useEffect(() => {
     if (!timed) return;
@@ -62,8 +65,8 @@ export default function HomeHero({ campaigns, slideSeconds = 0 }) {
   }
 
   return <section className="hero" data-scene={artwork ? "studio" : "photo"} aria-label="معرفی مستربایک"
-    onPointerEnter={() => pause(true)} onPointerLeave={() => pause(false)} onFocus={() => pause(true)}
-    onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) pause(false); }}
+    onPointerEnter={event => hover(event.pointerType === "mouse")} onPointerLeave={() => hover(false)} onFocus={() => focus(true)}
+    onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) focus(false); }}
     onTouchStart={(event) => { startTouch.current = event.touches.length === 1 ? event.touches[0] : null; }}
     onTouchCancel={() => { startTouch.current = null; }} onTouchEnd={swipe}
     style={slide.image_key ? { "--hero-image": `url("/api/media/${slide.image_key}")` } : undefined}>
@@ -85,6 +88,8 @@ export default function HomeHero({ campaigns, slideSeconds = 0 }) {
         </div>
         {remaining !== null && <p className="hero-countdown"><span>تا پایان کمپین</span> <bdi>{countdown(remaining)}</bdi></p>}
         {slides.length > 1 && <div className="hero-slide-controls" role="group" aria-label="انتخاب بنر">
+          {slideSeconds > 0 && <button className="hero-pause" type="button" aria-label={stopped ? "ادامهٔ حرکت بنرها" : "توقف حرکت بنرها"}
+            onClick={() => stop(!stopped)}><span aria-hidden="true">{stopped ? "▶" : "Ⅱ"}</span></button>}
           {slides.map(({ id, title }) => <button key={id} type="button" aria-label={title}
             aria-pressed={id === slide.id} onClick={() => select(id)} />)}
         </div>}

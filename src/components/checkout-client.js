@@ -226,9 +226,12 @@ export function CartView() {
           {cart.fee !== "0" && <div><dt>هزینهٔ جانبی</dt><dd><Price rial={cart.fee} /></dd></div>}
           <div className="cart-summary-total"><dt>مبلغ برآوردی</dt><dd><Price rial={cart.total} /></dd></div>
         </dl>
-        {busy || hasUnavailable || !cart.couponValid || !cart.checkoutAvailable
+        <div className="cart-continue">
+          <div className="cart-mobile-price" aria-hidden="true"><small>مبلغ برآوردی</small><strong><Price rial={cart.total} /></strong></div>
+          {busy || hasUnavailable || !cart.couponValid || !cart.checkoutAvailable
           ? <button className="button button-primary" type="button" disabled>ادامه به تسویه‌حساب</button>
           : <Link className="button button-primary" href={`/checkout?shipping=${cart.method}`}>ادامه به تسویه‌حساب <Icon name="arrow" size={18} /></Link>}
+        </div>
         {hasUnavailable && <p className="out-of-stock">تعداد کالاهای ناموجود را اصلاح کنید یا آن‌ها را حذف کنید.</p>}
       </aside>
     </div>}

@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { Price } from "@/components/store-price";
 
 import { useEffect, useRef, useState } from "react";
@@ -16,7 +17,7 @@ export function updateShoppingCart(data) {
     });
     const cart = await response.json();
     if (!response.ok) throw new Error(cart.code);
-    window.dispatchEvent(new Event(cartChanged));
+    window.dispatchEvent(new CustomEvent(cartChanged, { detail: cart.lines }));
     return cart;
   });
   pendingMutation = request.catch(() => {});
@@ -40,12 +41,16 @@ export function useCartQuantity(pathname) {
         // Keep the last known value while the connection is unavailable.
       }
     }
+    function update(event) {
+      controller?.abort();
+      setQuantity(event.detail.reduce((sum, item) => sum + Number(item.quantity), 0));
+    }
     refresh();
-    window.addEventListener(cartChanged, refresh);
+    window.addEventListener(cartChanged, update);
     window.addEventListener("focus", refresh);
     return () => {
       controller?.abort();
-      window.removeEventListener(cartChanged, refresh);
+      window.removeEventListener(cartChanged, update);
       window.removeEventListener("focus", refresh);
     };
   }, [pathname]);
@@ -64,7 +69,7 @@ export function CardCartButton({ variants }) {
     if (!variantId || submitting.current) return;
     submitting.current = true;
     setBusy(true);
-    setMessage(null);
+    if (message?.error) setMessage(null);
     try {
       await updateShoppingCart({ action: "add", variantId, quantity: 1 });
       setMessage({ text: "به سبد خرید اضافه شد." });
@@ -88,10 +93,17 @@ export function CardCartButton({ variants }) {
         </option>)}
       </select>
     </label>}
+    <div className="card-buy-actions" data-added={message && !message.error ? "true" : undefined}>
     <button className="button button-primary" disabled={!variantId || busy}>
-      <Icon name="cart" size={16} /><span>{busy ? "در حال افزودن…" : "افزودن به سبد خرید"}</span>
+      {message && !message.error ? <><span aria-hidden="true">+</span><span className="sr-only">افزودن یک عدد دیگر</span></> :
+        <><Icon name="cart" size={16} /><span>{busy ? "در حال افزودن…" : "افزودن به سبد"}</span></>}
     </button>
-    {message && <p role={message.error ? "alert" : "status"} className={message.error ? "account-error" : undefined}>{message.text}</p>}
+    {message && !message.error && <Link className="button card-cart-link" href="/cart">
+      <Icon name="check" size={16} /> دیدن سبد
+    </Link>}
+    </div>
+    <span role="status" className="sr-only">{!message?.error && message?.text}</span>
+    {message?.error && <p role="alert" className="account-error">{message.text}</p>}
   </form>;
 }
 

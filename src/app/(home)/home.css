@@ -23,14 +23,10 @@
 .home-journal-copy a { min-height: 2.75rem; }
 .home-newsletter input::placeholder { text-align: right; }
 @media (min-width: 48rem) {
-  .store-home .category-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .home-offers .product-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); }
   .home-offers .product-card:only-child .product-card-link { display: grid; grid-template-columns: minmax(10rem, 30%) 1fr auto; align-items: center; padding-inline-end: 1rem; }
   .home-offers .product-card:only-child .product-art { aspect-ratio: 1.8; }
   .home-offers .product-card:only-child .product-card-action { border: 0; border-radius: .7rem; }
-}
-@media (min-width: 68rem) {
-  .store-home .category-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); }
 }
 @media (max-width: 47.99rem) {
   .store-home .hero::before { background-position: 16% center; }
@@ -171,10 +167,26 @@ body:has(.store-home) .store-footer nav strong { display: block; margin-block-en
   .hero-actions { gap: 1.8rem; }
 }
 
-/* Keep the desktop shelves compact. Mobile exposes the rest of the same catalog page. */
+/* Products and categories scroll on desktop as well as mobile. */
 .home-rail-controls { display: none; }
 @media (min-width: 48rem) {
-  .store-home .home-rail.product-grid > :nth-child(n+5) { display: none; }
+  .store-home .home-rail:is(.product-grid, .category-grid) {
+    display: flex;
+    gap: 1rem;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    overscroll-behavior-inline: contain;
+    padding-block: .4rem 1rem;
+    scrollbar-width: thin;
+  }
+  .store-home .home-rail:is(.product-grid, .category-grid) > * {
+    flex: 0 0 calc((100% - 2rem) / 3);
+    min-width: 0;
+    scroll-snap-align: start;
+  }
+}
+@media (min-width: 64rem) {
+  .store-home .home-rail:is(.product-grid, .category-grid) > * { flex-basis: calc((100% - 3rem) / 4); }
 }
 @media (max-width: 47.99rem) {
   .store-home .home-section + .home-section { margin-block-start: 1.4rem; }
@@ -252,4 +264,33 @@ body:has(.store-home) .store-footer nav strong { display: block; margin-block-en
   .store-home .quick-search { margin-block-end: 1rem; }
   .store-home .home-section .home-rail { padding-block: .35rem .7rem; }
   .store-home .home-benefits, .store-home .home-newsletter, .store-home #journal, .store-home .home-reviews { margin-block-start: 1.5rem; }
+}
+
+/* Search below the campaign banner. */
+.store-home .home-search { position: relative; z-index: 3; margin-block: 1rem; }
+.store-home .home-search .quick-search { margin-block: 0; padding: .35rem; box-shadow: var(--lift); }
+.home-search .quick-search input { font-size: 1rem; }
+.home-search .quick-search li a { justify-content: space-between; align-items: center; overflow-wrap: anywhere; }
+.home-search .quick-search li small { font-size: .84rem; }
+.store-home .home-content { margin-block-start: 1.25rem; }
+.store-home .home-section { scroll-margin-block-start: 6rem; }
+.store-home .hero-slide-controls .hero-pause::before { display: none; }
+.store-home .hero-slide-controls .hero-pause { font-weight: 900; }
+@media (max-width: 47.99rem) {
+  .store-home .home-search { margin-block: .6rem; }
+  .store-home .home-search .quick-search button { width: 3rem; padding: 0; font-size: 0; gap: 0; }
+  .store-home .home-search .quick-search button svg { width: 1.35rem; height: 1.35rem; }
+  .store-home .home-content { margin-block-start: .7rem; }
+  .store-home .home-section + .home-section { margin-block-start: .85rem; }
+  .store-home .featured-section .product-card { flex-basis: clamp(10.5rem, 49%, 13rem); }
+  .store-home .home-rail .product-card .product-art { aspect-ratio: 1.25; }
+  .store-home .home-rail .product-card h3 { font-size: .86rem; }
+  .store-home .home-rail .product-card .product-prices strong { font-size: .88rem; }
+  .store-home .home-rail .product-card .product-prices { padding-block-start: .35rem; }
+  .store-home .home-rail .product-card:only-child { flex-basis: min(100%, 20rem); }
+  .store-home .home-rail-controls { gap: .5rem; }
+  .store-home .home-rail-controls button { border-radius: .75rem; }
+}
+@media (min-width: 48rem) {
+  .store-home .category-grid .category-card .product-art { max-height: 10rem; }
 }

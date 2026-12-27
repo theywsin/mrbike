@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { Price } from "./store-price";
 import { Icon } from "./store-icon";
 
 export default function QuickSearch() {
@@ -45,9 +46,9 @@ export default function QuickSearch() {
     if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false);
   }} onKeyDown={handleKey}>
     <form action="/search" role="search">
-      <input type="search" enterKeyHint="search" autoComplete="off" aria-describedby={visible ? "suggestion-help" : undefined} aria-label="جست‌وجوی سریع محصولات" placeholder="نام، برند یا کد کالا" maxLength={100}
-        value={query} onChange={(event) => { setQuery(event.target.value); setOpen(true); }} onFocus={() => setOpen(true)} name="q" dir="auto" />
-      <button type="submit" className="button button-primary"><Icon name="search" size={18} />جست‌وجو</button>
+      <input type="search" enterKeyHint="search" autoComplete="off" aria-describedby={visible ? "suggestion-help" : undefined} aria-label="جست‌وجوی سریع محصولات" placeholder="جست‌وجوی کالا، برند یا کد…" maxLength={100}
+        value={query} onChange={(event) => { setQuery(event.target.value); setOpen(true); }} onFocus={() => setOpen(true)} name="q" dir={query ? "auto" : "rtl"} />
+      <button type="submit" aria-label="جست‌وجو" className="button button-primary"><Icon name="search" size={18} />جست‌وجو</button>
     </form>
     <span role="status" id="suggestion-help" className="sr-only">
       {visible && "پیشنهادها آماده‌اند. با کلیدهای بالا و پایین بین آن‌ها حرکت کنید."}
@@ -56,8 +57,10 @@ export default function QuickSearch() {
       {correction && <li><Link href={`/search?${new URLSearchParams({ q: correction })}`} onClick={() => setOpen(false)}>
         منظورتان <bdi>{correction}</bdi> بود؟
       </Link></li>}
-      {suggestions.map(({ slug, title, brand }) => <li key={slug}>
-        <Link href={`/product/${encodeURIComponent(slug)}`} onClick={() => setOpen(false)}>{title}{brand && <small>{brand}</small>}</Link>
+      {suggestions.map(({ slug, title, price, available }) => <li key={slug}>
+        <Link href={`/product/${encodeURIComponent(slug)}`} onClick={() => setOpen(false)}>
+          <span>{title}</span><small>{available ? <Price rial={price} /> : "ناموجود"}</small>
+        </Link>
       </li>)}
     </ul>}
   </div>;
