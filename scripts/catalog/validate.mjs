@@ -69,6 +69,7 @@ function parseVariant(input, multiplier, index) {
     compareAt,
     stock: input.stock,
     active: active(input.active, `${field}.active`),
+    ...(input.preorder !== undefined && { preorder: active(input.preorder, `${field}.preorder`) }),
   };
 }
 
@@ -135,12 +136,16 @@ export async function validateCatalog(document, mediaRoot) {
       if (!variants.length) throw new Error("variants must contain at least one entry");
       const legacyPaths = list(input.legacyPaths ?? [], "legacyPaths").map(oldPath);
       const media = input.media === undefined ? undefined : [];
-      for (const entry of list(input.media === undefined ? [] : input.media, "media")) {
+      async function mediaEntry(entry) {
         object(entry, "media entry");
         const file = text(entry.file, "media.file");
         const alt = entry.alt == null || entry.alt === "" ? "" : text(entry.alt, "media.alt");
         if (!files.has(file)) files.set(file, await readMedia(file, mediaRoot));
-        media.push({ ...files.get(file), alt });
+        return { ...files.get(file), alt };
+      }
+      for (const entry of list(input.media === undefined ? [] : input.media, "media")) media.push(await mediaEntry(entry));
+      for (const [index, raw] of input.variants.entries()) {
+        if (raw.image !== undefined) variants[index].image = await mediaEntry(raw.image);
       }
       const enabled = active(input.active, "active");
       claim(productIds, "product id", id);

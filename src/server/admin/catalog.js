@@ -4,6 +4,7 @@ import { getDatabase } from "@/server/db";
 import { CommerceError } from "@/server/commerce/cart";
 import { inTransaction } from "@/server/commerce/reservations.mjs";
 import { audit } from "./access";
+import { hasMedia } from "./media-library";
 import { bool, integer, invalid, missing, objectField, slug, text, uuid } from "./fields";
 
 const taxonomyTables = { category: "categories", brand: "brands" };
@@ -11,8 +12,8 @@ const taxonomyTables = { category: "categories", brand: "brands" };
 export async function taxonomy() {
   const db = getDatabase();
   const [categories, brands] = await Promise.all([
-    db.query("SELECT id, name, slug, parent_id, position, description, image_key, image_alt, filter_keys, seo_title, seo_description FROM commerce.categories ORDER BY position, name, id"),
-    db.query("SELECT id, name, slug FROM commerce.brands ORDER BY name, id"),
+    db.query("SELECT id, name, slug, parent_id, position, description, image_key, image_alt, filter_keys, seo_title, seo_description, seo_data FROM commerce.categories ORDER BY position, name, id"),
+    db.query("SELECT * FROM commerce.brands ORDER BY position, name, id"),
   ]);
   return { categories: categories.rows, brands: brands.rows };
 }
@@ -89,12 +90,28 @@ async function saveCategory(client, actor, input, [name, categorySlug]) {
 export function saveTaxonomy(actor, input) {
   const table = Object.hasOwn(taxonomyTables, input.kind) && taxonomyTables[input.kind];
   if (!table) invalid();
-  const values = [text(input.name, 120), slug(input.slug)];
   return inTransaction(getDatabase(), async (client) => {
+    if (input.kind === "brand" && input.action === "delete") {
+      const id = uuid(input.id);
+      const result = await client.query("SELECT id FROM commerce.brands WHERE id=$1 FOR UPDATE", [id]);
+      if (!result.rowCount) missing();
+      await client.query("UPDATE commerce.products SET brand_id=NULL WHERE brand_id=$1", [id]);
+      await client.query("DELETE FROM commerce.brands WHERE id=$1", [id]);
+      await audit(client, actor, "brand", id, "delete", {});
+      return { id };
+    }
+    const values = [text(input.name, 120), slug(input.slug)];
     if (input.kind === "category") return saveCategory(client, actor, input, values);
+    const fields = [...values, input.description === undefined ? null : text(input.description, 1200, true),
+      input.position === undefined ? null : integer(input.position, 99999n),
+      input.seo_title === undefined ? null : text(input.seo_title, 70, true),
+      input.seo_description === undefined ? null : text(input.seo_description, 180, true)];
     const { rows: [row] } = input.id ?
-      await client.query(`UPDATE commerce.${table} SET name = $1, slug = $2 WHERE id = $3 RETURNING id`, [...values, uuid(input.id)]) :
-      await client.query(`INSERT INTO commerce.${table} (name, slug) VALUES ($1, $2) RETURNING id`, values);
+      await client.query(`UPDATE commerce.brands SET name=$1, slug=$2, description=coalesce($3,description),
+        position=coalesce($4,position),seo_title=coalesce($5,seo_title),seo_description=coalesce($6,seo_description)
+        WHERE id=$7 RETURNING id`, [...fields, uuid(input.id)]) :
+      await client.query(`INSERT INTO commerce.brands (name,slug,description,position,seo_title,seo_description)
+        VALUES ($1,$2,coalesce($3,\x27\x27),coalesce($4,0),coalesce($5,\x27\x27),coalesce($6,\x27\x27)) RETURNING id`, fields);
     if (!row) missing();
     await audit(client, actor, input.kind, row.id, "save", { name: values[0], slug: values[1] });
     return { id: row.id };
@@ -134,6 +151,32 @@ export function saveProduct(actor, input) {
         RETURNING id, warranty_text, return_policy_text
       `, [...values, randomUUID()]));
     }
+    if (!input.id && input.initial_image_key) {
+      if (!await hasMedia(input.initial_image_key)) invalid();
+      await client.query("INSERT INTO commerce.product_media(product_id,position,storage_key,alt_text) VALUES ($1,0,$2,$3)",
+        [product.id, input.initial_image_key, text(input.initial_image_alt, 240, true)]);
+    }
+    if (!input.id && input.variants !== undefined) {
+      if (!Array.isArray(input.variants) || input.variants.length < 1 || input.variants.length > 25 ||
+          !["simple", "variable"].includes(input.product_kind) || (input.product_kind === "simple" && input.variants.length !== 1)) invalid();
+      const combinations = new Set();
+      let axisKeys;
+      for (const row of input.variants) {
+        objectField(row);
+        const attributes = input.product_kind === "simple" ? {} : objectField(row.attributes);
+        const keys = Object.keys(attributes).sort();
+        if (input.product_kind === "variable" && (!keys.length || keys.length > 10 || keys.some((key) =>
+          !key.trim() || key.length > 60 || typeof attributes[key] !== "string" || !attributes[key].trim() || attributes[key].length > 100))) {
+          throw new CommerceError("VARIANT_ATTRIBUTES", 400);
+        }
+        const axes = JSON.stringify(keys);
+        const combination = JSON.stringify(keys.map((key) => attributes[key]));
+        if ((axisKeys && axes !== axisKeys) || combinations.has(combination)) throw new CommerceError("VARIANT_ATTRIBUTES", 400);
+        axisKeys = axes;
+        combinations.add(combination);
+        await writeVariant(client, actor, { ...row, id: null, product_id: product.id, attributes });
+      }
+    }
     await audit(client, actor, "product", product.id, "save", {
       slug: values[1], active: values[6], warrantyText: product.warranty_text, returnPolicyText: product.return_policy_text,
     });
@@ -142,6 +185,10 @@ export function saveProduct(actor, input) {
 }
 
 export function saveVariant(actor, input) {
+  return inTransaction(getDatabase(), (client) => writeVariant(client, actor, input));
+}
+
+async function writeVariant(client, actor, input) {
   const product = uuid(input.product_id);
   const sku = text(input.sku, 100);
   const price = integer(input.price_irr, 9223372036854775807n);
@@ -149,7 +196,6 @@ export function saveVariant(actor, input) {
   if (compare !== null && BigInt(compare) <= BigInt(price)) invalid();
   const stock = Number(integer(input.on_hand, 2147483647n));
   const values = [sku, objectField(input.attributes), price, compare, bool(input.active)];
-  return inTransaction(getDatabase(), async (client) => {
     let id;
     let before = null;
     if (input.id) {
@@ -171,6 +217,18 @@ export function saveVariant(actor, input) {
       `, [...values, product, randomUUID()]);
       id = row.id;
     }
+    if (!input.id && input.image_key) {
+      if (!await hasMedia(input.image_key)) invalid();
+      await client.query("UPDATE commerce.variants SET image_key=$2,image_alt=$3 WHERE id=$1",
+        [id, input.image_key, text(input.image_alt, 240, true)]);
+    }
+    if (input.preorder !== undefined) await client.query("UPDATE commerce.variants SET preorder=$2 WHERE id=$1", [id, bool(input.preorder)]);
+    const parcelKeys = ["weight_g", "length_mm", "width_mm", "height_mm"];
+    const supplied = parcelKeys.filter((key) => input[key] !== undefined);
+    if (supplied.length) {
+      const parcel = supplied.map((key) => input[key] === "" ? null : integer(input[key], 2147483647n));
+      await client.query(`UPDATE commerce.variants SET ${supplied.map((key, index) => `${key}=$${index + 2}`).join(", ")} WHERE id=$1`, [id, ...parcel]);
+    }
     await client.query(`
       INSERT INTO commerce.inventory (variant_id, on_hand) VALUES ($1,$2)
       ON CONFLICT (variant_id) DO UPDATE SET on_hand=EXCLUDED.on_hand
@@ -179,5 +237,4 @@ export function saveVariant(actor, input) {
       before, after: { price_irr: price, compare_at_irr: compare, active: values[4], on_hand: stock },
     });
     return { id };
-  });
 }

@@ -26,8 +26,11 @@ const cardFields = (matchedVariant = false) => `
   v.compare_at_irr::text AS compare_at,
   ${matchedVariant ? "coalesce(v.in_stock, false)" : `EXISTS (SELECT 1 FROM commerce.variants av
           JOIN commerce.inventory ai ON ai.variant_id = av.id
-          WHERE av.product_id = p.id AND av.active AND ai.on_hand > ai.reserved)`} AS available,
-  (SELECT storage_key FROM commerce.product_media WHERE product_id = p.id ORDER BY position LIMIT 1) AS image
+          WHERE av.product_id = p.id AND av.active AND NOT av.preorder AND ai.on_hand > ai.reserved)`} AS available,
+  (SELECT storage_key FROM commerce.product_media WHERE product_id = p.id ORDER BY position LIMIT 1) AS image,
+  COALESCE((SELECT json_agg(json_build_object('id', av.id, 'attributes', av.attributes, 'price', av.price_irr::text, 'sku', av.sku) ORDER BY av.price_irr,av.sku)
+    FROM commerce.variants av JOIN commerce.inventory ai ON ai.variant_id=av.id
+    WHERE av.product_id=p.id AND av.active AND NOT av.preorder AND ai.on_hand>ai.reserved), '[]'::json) AS cart_variants
 `;
 
 const productTables = (variantFilter = "") => `
@@ -35,11 +38,11 @@ const productTables = (variantFilter = "") => `
   JOIN commerce.categories c ON c.id = p.category_id
   LEFT JOIN commerce.brands b ON b.id = p.brand_id
   LEFT JOIN LATERAL (
-    SELECT variant.price_irr, variant.compare_at_irr, COALESCE(i.on_hand > i.reserved, false) AS in_stock
+    SELECT variant.price_irr, variant.compare_at_irr, COALESCE(i.on_hand > i.reserved AND NOT variant.preorder, false) AS in_stock
     FROM commerce.variants variant
     LEFT JOIN commerce.inventory i ON i.variant_id = variant.id
     WHERE variant.product_id = p.id AND variant.active ${variantFilter}
-    ORDER BY COALESCE(i.on_hand > i.reserved, false) DESC, variant.price_irr, variant.id LIMIT 1
+    ORDER BY COALESCE(i.on_hand > i.reserved AND NOT variant.preorder, false) DESC, variant.price_irr, variant.id LIMIT 1
   ) v ON true
 `;
 
@@ -51,7 +54,7 @@ async function isDemo() {
 
 export async function categories({ withCover = false } = {}) {
   if (await isDemo()) return demoCategories;
-  const { rows } = await getDatabase().query(`SELECT c.slug, c.name, c.description, c.seo_title, c.seo_description, c.filter_keys, ${withCover ? `coalesce(c.image_key, (
+  const { rows } = await getDatabase().query(`SELECT c.slug, c.name, c.description, c.seo_title, c.seo_description, c.seo_data, c.filter_keys, ${withCover ? `coalesce(c.image_key, (
     SELECT media.storage_key FROM commerce.products product
     JOIN commerce.product_media media ON media.product_id = product.id
     WHERE product.category_id = c.id AND product.active AND product.source IS DISTINCT FROM 'mrbike-sample'
@@ -62,11 +65,16 @@ export async function categories({ withCover = false } = {}) {
 
 export async function brands({ storefrontOnly = false } = {}) {
   if (await isDemo()) return [{ slug: "demo", name: "نمونه" }];
-  return (await getDatabase().query(`SELECT slug, name FROM commerce.brands b
+  return (await getDatabase().query(`SELECT slug, name, image_key, image_alt FROM commerce.brands b
     WHERE NOT $1::boolean OR EXISTS (
       SELECT 1 FROM commerce.products p WHERE p.brand_id = b.id AND p.active
         AND p.source IS DISTINCT FROM 'mrbike-sample'
-    ) ORDER BY name`, [storefrontOnly])).rows;
+    ) ORDER BY position,name,id`, [storefrontOnly])).rows;
+}
+
+export async function brandBySlug(slug) {
+  const { rows } = await getDatabase().query("SELECT * FROM commerce.brands WHERE slug=$1", [slug]);
+  return rows[0] ?? null;
 }
 
 export async function searchCatalog(input = {}) {
@@ -105,7 +113,7 @@ export async function searchCatalog(input = {}) {
           SELECT 1 FROM jsonb_each_text($12::jsonb) facet
           WHERE variant.attributes->>facet.key IS DISTINCT FROM facet.value
         )
-        AND (NOT $4 OR i.on_hand > i.reserved)`)}
+        AND (NOT $4 OR (i.on_hand > i.reserved AND NOT variant.preorder))`)}
       ${needsRatings ? `LEFT JOIN LATERAL (
         SELECT count(*) AS review_count, avg(f.rating) AS average
         FROM commerce.product_feedback f
@@ -163,12 +171,12 @@ export async function productBySlug(slug) {
     };
   }
   const { rows } = await getDatabase().query(`
-    SELECT ${cardFields()}, p.description, p.specs, p.warranty_text, p.return_policy_text,
+    SELECT ${cardFields()}, p.description, p.specs, p.warranty_text, p.return_policy_text, p.seo_data,
       COALESCE((SELECT json_agg(json_build_object('key', storage_key, 'alt', alt_text) ORDER BY position)
                 FROM commerce.product_media WHERE product_id = p.id), '[]'::json) AS media,
       COALESCE((SELECT json_agg(json_build_object('id', v.id, 'sku', v.sku, 'attributes', v.attributes,
                 'price', v.price_irr::text, 'compare_at', v.compare_at_irr::text,
-                'stock', COALESCE(i.on_hand - i.reserved, 0)) ORDER BY v.price_irr, v.sku)
+                'stock', CASE WHEN v.preorder THEN 0 ELSE COALESCE(i.on_hand - i.reserved, 0) END, 'preorder', v.preorder, 'image_key', v.image_key, 'image_alt', v.image_alt) ORDER BY v.price_irr, v.sku)
                 FROM commerce.variants v LEFT JOIN commerce.inventory i ON i.variant_id = v.id
                 WHERE v.product_id = p.id AND v.active), '[]'::json) AS variants
     ${productTables()} WHERE p.slug = $1 AND p.active

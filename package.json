@@ -10,6 +10,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint .",
+    "sms:dispatch": "node --env-file-if-exists=.env scripts/sms-worker.mjs",
     "db:migrate": "node --env-file-if-exists=.env scripts/migrate.mjs",
     "catalog:import": "node --env-file-if-exists=.env scripts/import-catalog.mjs",
     "test:catalog": "node --env-file-if-exists=.env --test tests/catalog-import.test.mjs",
@@ -27,6 +28,8 @@
     "pg": "8.23.1",
     "react": "19.3.1",
     "react-dom": "19.3.1",
+    "react-markdown": "^10.1.0",
+    "remark-gfm": "^4.0.1",
     "server-only": "0.0.1"
   },
   "devDependencies": {

@@ -3,6 +3,7 @@ import Loading from "@/components/store-loading";
 import { notFound, permanentRedirect } from "next/navigation";
 import { CatalogView } from "@/components/catalog-view";
 import { categories, legacyProduct } from "@/server/catalog";
+import { pageMetadata } from "@/server/page-metadata";
 
 export const dynamic = "force-dynamic";
 
@@ -19,15 +20,8 @@ export async function generateMetadata({ params }) {
   const title = item.seo_title || item.name;
   const description = item.seo_description || item.description?.slice(0, 180) || `مشاهده و مقایسهٔ محصولات دستهٔ ${item.name} در مستربایک.`;
   const url = categoryPath(item.slug);
-  return {
-    title,
-    description,
-    alternates: { canonical: url },
-    openGraph: {
-      title, description, url, type: "website",
-      ...(item.image_key && { images: [{ url: `/api/media/${item.image_key}`, alt: item.image_alt || item.name }] }),
-    },
-  };
+  return pageMetadata({ seo: item.seo_data, title, description, url, type: "website",
+    image: item.image_key ? "/api/media/" + item.image_key : undefined, alt: item.image_alt || item.name });
 }
 
 export default async function CategoryPage({ params, searchParams }) {

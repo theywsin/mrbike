@@ -1,6 +1,7 @@
 import "server-only";
 import { getDatabase } from "@/server/db";
 import { audit } from "./access";
+import { hasMedia } from "./media-library";
 import { bool, integer, invalid, missing, text, uuid } from "./fields";
 import { inTransaction } from "@/server/commerce/reservations.mjs";
 
@@ -15,6 +16,15 @@ function localTime(value) {
 
 export async function saveCampaign(actor, input) {
   const id = input.id ? uuid(input.id) : null;
+  if (input.action === "delete") {
+    uuid(id);
+    return inTransaction(getDatabase(), async (client) => {
+      const result = await client.query("DELETE FROM commerce.home_campaigns WHERE id=$1", [id]);
+      if (!result.rowCount) missing();
+      await audit(client, actor, "campaign", id, "delete", {});
+      return { id };
+    });
+  }
   const href = text(input.href, 500);
   // Accept store-relative links only. Encoded controls, slash and backslash are rejected as well.
   if (!/^\/(?!\/)[^\s\\]*$/u.test(href) || /%(?:0[0-9a-f]|1[0-9a-f]|2f|5c|7f)/i.test(href)) invalid();
@@ -35,6 +45,10 @@ export async function saveCampaign(actor, input) {
       RETURNING id
     `, values);
     if (!row) missing();
+    if (!id && input.initial_image_key) {
+      if (!await hasMedia(input.initial_image_key)) invalid();
+      await client.query("UPDATE commerce.home_campaigns SET image_key=$2 WHERE id=$1", [row.id, input.initial_image_key]);
+    }
     await audit(client, actor, "campaign", row.id, id ? "update" : "create", {
       title: values[0], active: values[5], startsAt, endsAt,
     });

@@ -1,7 +1,7 @@
+import { Price } from "@/components/store-price";
 import Link from "next/link";
 import { productBySlug } from "@/server/catalog";
 import { Icon, ProductCard } from "./store-ui";
-import { priceDisplay } from "./store-format";
 
 const text = (value) => value == null ? "—" : typeof value === "object" ? JSON.stringify(value) : String(value);
 
@@ -13,7 +13,7 @@ export default async function ProductList({ searchParams, compare = false }) {
   const rows = compare ? [
     ["برند", (item) => text(item.brand)],
     ["مدل", (item) => text(item.model)],
-    ["قیمت", (item) => priceDisplay(item.price)],
+    ["قیمت", (item) => <Price rial={item.price} />],
     ["موجودی", (item) => item.variants.some(({ stock }) => stock > 0) ? "موجود" : "ناموجود"],
     ...specs.map((name) => [name, (item) => text(item.specs[name])]),
   ] : [];

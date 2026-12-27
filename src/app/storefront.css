@@ -102,7 +102,8 @@ body .detail-gallery .product-art:has(img) { background: #f5f6f7; }
   .page-shell .product-grid, .store-home .product-grid { grid-template-columns: repeat(2,minmax(0,1fr)); gap: .65rem; }
   .product-grid .product-card .product-body { padding: .65rem; }
   .product-grid .product-card .product-card-action { font-size: .76rem; padding-inline: .55rem; }
-  .product-grid .product-card .product-art img { padding: 1.6rem .45rem .35rem; }
+  .product-grid .product-card .product-art img { padding: .55rem; }
+  .product-card .product-card-link:has(.stock-tag) .product-art img { padding-block-start: 1.6rem; }
 }
 @media (hover:hover) and (prefers-reduced-motion:no-preference) {
   :is(.category-card,.product-card) .product-art img { transition: transform .3s ease; }

@@ -2,12 +2,19 @@ import Image from "next/image";
 import { requireAdmin } from "@/server/admin/access";
 import { taxonomy } from "@/server/admin/catalog";
 import AdminForm from "@/components/admin-form";
+import AdminPageMetadata from "@/components/admin-page-metadata";
 
 function Fields({ item, categories }) {
   const seoHelp = `category-seo-help-${item?.id ?? "new"}`;
   return <>
     <label>نام<input name="name" defaultValue={item?.name} maxLength={120} required /></label>
     <label>شناسه نشانی<input name="slug" dir="ltr" defaultValue={item?.slug} maxLength={120} required /></label>
+    {!categories && <>
+      <label>توضیحات برند<textarea name="description" maxLength={1200} rows={3} defaultValue={item?.description} /></label>
+      <label>ترتیب نمایش<input name="position" type="number" min={0} max={99999} defaultValue={item?.position ?? 0} required /></label>
+      <label>عنوان سئو<input name="seo_title" maxLength={70} defaultValue={item?.seo_title} /></label>
+      <label>توضیحات سئو<textarea name="seo_description" maxLength={180} defaultValue={item?.seo_description} /></label>
+    </>}
     {categories && <>
       <label>دستهٔ والد<select name="parent_id" defaultValue={item?.parent_id ?? ""}>
         <option value="">دستهٔ اصلی</option>
@@ -48,6 +55,17 @@ export default async function TaxonomyPage() {
             <AdminForm entity="taxonomy" fixed={{ kind, id: item.id }}>
               <Fields item={item} categories={kind === "category" ? categories : undefined} />
             </AdminForm>
+            <AdminPageMetadata item={item} kind={kind} />
+            {kind === "brand" && <>
+              {item.image_key && <Image src={"/api/media/" + item.image_key} alt={item.image_alt || item.name} width={120} height={90} />}
+              <AdminForm media fixed={{ brand: item.id, action: "upload" }} label="بارگذاری لوگو">
+                <label>لوگو<input name="file" type="file" accept="image/png,image/jpeg,image/webp" required /></label>
+                <label>متن جایگزین<input name="alt" maxLength={240} defaultValue={item.image_alt} /></label>
+              </AdminForm>
+              {item.image_key && <AdminForm media fixed={{ brand: item.id, action: "remove" }} label="برداشتن لوگو" />}
+              <AdminForm entity="taxonomy" fixed={{ kind, id: item.id, action: "delete" }}
+                confirmMessage="برند حذف و ارتباط محصولات با آن برداشته شود؟" label="حذف برند" />
+            </>}
             {kind === "category" && <>
               {item.image_key && <Image src={`/api/media/${item.image_key}`} alt={item.image_alt || item.name} width={120} height={90} unoptimized />}
               <AdminForm media fixed={{ category: item.id, action: "upload" }} label="ثبت تصویر دسته">

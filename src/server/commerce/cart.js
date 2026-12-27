@@ -3,7 +3,8 @@ import { cookies, headers } from "next/headers";
 import { getDatabase } from "@/server/db";
 import { authOrigin } from "@/server/auth";
 import { customerFromHeaders, isUuid } from "@/server/customer";
-import { bill, couponPattern, shippingOptions } from "./billing";
+import { bill, couponPattern } from "./billing";
+import { activeGateway, operationsSettings } from "./operations";
 import { inTransaction } from "./reservations.mjs";
 
 export const cartCookie = "mrbike_cart";
@@ -56,7 +57,7 @@ export async function lockedCart(client, { user, guest }, create = false) {
         SELECT $1, ci.variant_id, least(ci.quantity, i.on_hand - i.reserved, 99)
         FROM commerce.cart_items ci
         JOIN commerce.inventory i ON i.variant_id = ci.variant_id
-        JOIN commerce.variants v ON v.id = ci.variant_id AND v.active
+        JOIN commerce.variants v ON v.id = ci.variant_id AND v.active AND NOT v.preorder
         JOIN commerce.products p ON p.id = v.product_id AND p.active
         WHERE ci.cart_id = $2 AND i.on_hand > i.reserved
         ON CONFLICT (cart_id, variant_id) DO UPDATE SET quantity = greatest(current.quantity,
@@ -80,8 +81,8 @@ export async function cartLines(client, id, lock = false) {
   const { rows } = await client.query(`
     SELECT ci.variant_id AS id, ci.quantity, p.id AS product_id, c.slug AS category, p.title, p.slug, v.sku, v.attributes,
            v.price_irr::text AS price, v.compare_at_irr::text AS compare_at,
-           (SELECT storage_key FROM commerce.product_media WHERE product_id = p.id ORDER BY position LIMIT 1) AS image,
-           p.active AND v.active AS active, COALESCE(i.on_hand - i.reserved, 0) AS stock
+           COALESCE(v.image_key, (SELECT storage_key FROM commerce.product_media WHERE product_id = p.id ORDER BY position LIMIT 1)) AS image,
+           p.active AND v.active AND NOT v.preorder AS active, COALESCE(i.on_hand - i.reserved, 0) AS stock
     FROM commerce.cart_items ci JOIN commerce.variants v ON v.id = ci.variant_id
     JOIN commerce.products p ON p.id = v.product_id
     JOIN commerce.categories c ON c.id = p.category_id
@@ -92,14 +93,16 @@ export async function cartLines(client, id, lock = false) {
   return rows;
 }
 
-async function cartSnapshot(client, cart, shipping) {
+async function cartSnapshot(client, cart, shipping, settings) {
+  settings ??= await operationsSettings(client);
+  const { methods: shippingOptions, rate, fee } = settings;
   const lines = await cartLines(client, cart?.id);
   const method = shippingOptions.find(({ id }) => id === shipping) ?? shippingOptions[0];
   const variants = lines.length ? (await client.query(`
     SELECT replacement.product_id, replacement.id, replacement.sku, replacement.attributes,
            i.on_hand - i.reserved AS stock
     FROM commerce.variants original JOIN commerce.cart_items ci ON ci.variant_id = original.id
-    JOIN commerce.variants replacement ON replacement.product_id = original.product_id AND replacement.active
+    JOIN commerce.variants replacement ON replacement.product_id = original.product_id AND replacement.active AND NOT replacement.preorder
     JOIN commerce.inventory i ON i.variant_id = replacement.id
     WHERE ci.cart_id = $1 ORDER BY replacement.sku
   `, [cart.id])).rows : [];
@@ -107,8 +110,8 @@ async function cartSnapshot(client, cart, shipping) {
     lines: lines.map((line) => ({ ...line, alternatives: [...new Map(variants
       .filter((variant) => variant.product_id === line.product_id && variant.id !== line.id)
       .map((variant) => [variant.id, variant])).values()] })),
-    ...await bill(client, lines, method, cart?.coupon_code ?? null),
-    method: method.id, shippingOptions, cookie: cart?.cookie,
+    ...await bill(client, lines, method, cart?.coupon_code ?? null, false, rate, fee),
+    method: method?.id ?? "", shippingOptions, checkoutAvailable: settings.enabled && Boolean(method && activeGateway(settings)), cookie: cart?.cookie,
   };
 }
 
@@ -117,21 +120,23 @@ export async function getCart(context) {
 }
 
 export async function changeCartOptions(context, input) {
-  const shipping = shippingOptions.find(({ id }) => id === input.shipping);
   const code = typeof input.coupon === "string" ? input.coupon.trim().toUpperCase() : null;
-  if (!shipping || (input.action === "coupon" && (code === null || (code && !couponPattern.test(code))))) {
+  if (input.action === "coupon" && (code === null || (code && !couponPattern.test(code)))) {
     throw new CommerceError("INVALID_INPUT", 400);
   }
   return inTransaction(getDatabase(), async (client) => {
     const cart = await lockedCart(client, context);
+    const settings = await operationsSettings(client);
+    const shipping = settings.methods.find(({ id }) => id === input.shipping);
+    if (!shipping && (input.action !== "coupon" || settings.methods.length > 0)) throw new CommerceError("INVALID_INPUT", 400);
     if (input.action === "coupon") {
       if (!cart) throw new CommerceError("EMPTY_CART");
-      const totals = await bill(client, await cartLines(client, cart.id), shipping, code || null, true);
+      const totals = await bill(client, await cartLines(client, cart.id), shipping, code || null, true, settings.rate, settings.fee);
       if (!totals.couponValid) throw new CommerceError("COUPON_INVALID");
       await client.query("UPDATE commerce.carts SET coupon_code = $2 WHERE id = $1", [cart.id, code || null]);
       cart.coupon_code = code || null;
     }
-    return cartSnapshot(client, cart, shipping.id);
+    return cartSnapshot(client, cart, shipping?.id, settings);
   });
 }
 
@@ -153,7 +158,7 @@ export async function swapCartVariant(context, { variantId, replacementId, shipp
       FROM commerce.variants v JOIN commerce.inventory i ON i.variant_id = v.id
       JOIN commerce.products p ON p.id = v.product_id
       LEFT JOIN commerce.cart_items ci ON ci.cart_id = $1 AND ci.variant_id = v.id
-      WHERE v.id = $2 AND v.product_id = $3 AND v.active AND p.active
+      WHERE v.id = $2 AND v.product_id = $3 AND v.active AND NOT v.preorder AND p.active
       FOR UPDATE OF i FOR SHARE OF v, p
     `, [cart.id, replacementId, source.product_id]);
     if (!target) throw new CommerceError("INVALID_INPUT", 400);
@@ -183,7 +188,7 @@ export async function updateCart(context, { variantId, quantity, add, shipping }
         FROM commerce.variants v JOIN commerce.products p ON p.id = v.product_id
         JOIN commerce.inventory i ON i.variant_id = v.id
         LEFT JOIN commerce.cart_items ci ON ci.cart_id = $1 AND ci.variant_id = v.id
-        WHERE v.id = $2 AND p.active AND v.active
+        WHERE v.id = $2 AND p.active AND v.active AND NOT v.preorder
       `, [cart.id, variantId]);
       if (!variant) throw new CommerceError("OUT_OF_STOCK");
       const next = quantity + (add ? variant.current : 0);

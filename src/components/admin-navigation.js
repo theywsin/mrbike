@@ -7,6 +7,8 @@ const groups = [
   ["فروشگاه", [
     ["/admin", "◫", "نمای کلی"],
     ["/admin/orders", "▤", "سفارش‌ها"],
+    ["/admin/shipments", "▱", "مرسوله‌ها"],
+    ["/admin/carts", "▱", "سبدهای خرید"],
     ["/admin/returns", "↩", "مرجوعی و تعویض"],
     ["/admin/operations/payments", "▣", "پرداخت‌ها"],
     ["/admin/operations/customers", "◎", "مشتریان"],
@@ -14,11 +16,12 @@ const groups = [
   ["کاتالوگ", [
     ["/admin/catalog", "◇", "محصولات"],
     ["/admin/coupons", "%", "کوپن‌ها"],
+    ["/admin/blog", "▤", "وبلاگ"],
     ["/admin/feedback", "◇", "دیدگاه‌ها و پرسش‌ها"],
     ["/admin/taxonomy", "⊞", "دسته‌ها و برندها"],
     ["/admin/operations/inventory", "▧", "موجودی"],
   ]],
-  ["مدیریت", [["/admin/campaigns", "▣", "بنر و کمپین"], ["/admin/operations/activity", "◷", "گزارش فعالیت"]]],
+  ["مدیریت", [["/admin/campaigns", "▣", "بنر و کمپین"], ["/admin/store-content", "⚙", "محتوای سایت"], ["/admin/settings", "⚙", "تنظیمات سفارش"], ["/admin/sms", "▤", "پیامک‌ها"], ["/admin/operations/activity", "◷", "گزارش فعالیت"]]],
 ];
 
 export default function AdminNavigation() {

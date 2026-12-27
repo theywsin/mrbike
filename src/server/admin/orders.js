@@ -5,6 +5,8 @@ import { CommerceError } from "@/server/commerce/cart";
 import { cancelPendingOrder, lockedOrder } from "@/server/commerce/payment";
 import { inTransaction } from "@/server/commerce/reservations.mjs";
 import { audit } from "./access";
+import { enqueueOrderSms } from "@/server/commerce/sms-outbox.mjs";
+import { orderTimelineLabels } from "@/components/order-format";
 import { invalid, missing, text, uuid } from "./fields";
 
 export const orderStates = ["pending", "paid", "cancelled", "expired", "refunded"];
@@ -48,6 +50,18 @@ export function changeOrder(actor, input) {
       return {};
     }
     if (order.status !== "paid") throw new CommerceError("ORDER_NOT_PAID");
+    if (["processing", "ready", "posted"].includes(input.action)) {
+      const current = await client.query("SELECT fulfillment_stage FROM commerce.orders WHERE id=$1", [orderId]);
+      const previous = current.rows[0].fulfillment_stage;
+      if (previous === input.action) return {};
+      const next = new Map([[null, "processing"], ["processing", "ready"], ["ready", "posted"]]);
+      const dispatched = await client.query("SELECT 1 FROM commerce.shipments WHERE order_id=$1 AND status IN ('shipped','delivered','returned') LIMIT 1", [orderId]);
+      if (next.get(previous) !== input.action || dispatched.rowCount) throw new CommerceError("SHIPMENT_STATE");
+      await client.query("UPDATE commerce.orders SET fulfillment_stage=$2 WHERE id=$1", [orderId, input.action]);
+      await audit(client, actor, "order", orderId, input.action, { from: previous });
+      await enqueueOrderSms(client, orderId, "stage", input.action, [orderId.slice(0, 8), orderTimelineLabels[input.action]]);
+      return {};
+    }
     if (input.action === "ship") {
       const tracking = text(input.tracking_code, 100);
       const method = text(input.method, 120);
@@ -70,6 +84,8 @@ export function changeOrder(actor, input) {
         `, [orderId, method, tracking]);
       }
       await audit(client, actor, "order", orderId, "ship", { method, tracking });
+      await enqueueOrderSms(client, orderId, "stage", "ship", [orderId.slice(0, 8), orderTimelineLabels.ship]);
+      await enqueueOrderSms(client, orderId, "tracking", "tracking", [orderId.slice(0, 8), tracking]);
       return {};
     }
     const next = { deliver: "delivered", return: "returned" }[input.action];
@@ -83,6 +99,7 @@ export function changeOrder(actor, input) {
     }
     await client.query("UPDATE commerce.shipments SET status=$2 WHERE id=$1", [id, next]);
     await audit(client, actor, "order", orderId, input.action, { shipment: id, from: shipment.status, to: next });
+    await enqueueOrderSms(client, orderId, "stage", input.action + ":" + id, [orderId.slice(0, 8), orderTimelineLabels[input.action]]);
     return {};
   });
 }

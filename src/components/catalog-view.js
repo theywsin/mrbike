@@ -4,12 +4,12 @@ import { Icon, PreviewNotice, ProductArt, ProductCard } from "./store-ui";
 import { asciiDigits } from "./phone";
 import { number } from "./store-format";
 
-export async function CatalogView({ routeCategory, searchParams, searchPage = false }) {
+export async function CatalogView({ routeCategory, routeBrand, searchParams, searchPage = false }) {
   const values = await searchParams;
   const get = (key) => typeof values[key] === "string" ? values[key].replaceAll("\0", "") : "";
   const q = get("q").trim().slice(0, 100);
   const category = routeCategory?.slug ?? get("category");
-  const brand = get("brand");
+  const brand = routeBrand?.slug ?? get("brand");
   const sort = ["price-up", "price-down", "best-selling", "popular"].includes(get("sort")) ? get("sort") : "latest";
   const minRating = /^[1-5]$/.test(get("minRating")) ? Number(get("minRating")) : null;
   const discounted = get("discounted") === "1";
@@ -24,7 +24,8 @@ export async function CatalogView({ routeCategory, searchParams, searchPage = fa
   const maxPrice = amount("maxPrice");
   const invalidRange = minPrice && maxPrice && BigInt(minPrice) > BigInt(maxPrice);
   const page = Math.min(100000, Math.max(1, Number.parseInt(get("page"), 10) || 1));
-  const path = routeCategory ? `/shop/${encodeURIComponent(routeCategory.slug)}` : searchPage ? "/search" : "/shop";
+  const path = routeBrand ? `/brands/${encodeURIComponent(routeBrand.slug)}` : routeCategory ? `/shop/${encodeURIComponent(routeCategory.slug)}` : searchPage ? "/search" : "/shop";
+  const intro = routeBrand ?? routeCategory;
   const categoryOptions = await categories();
   const keys = (routeCategory ?? categoryOptions.find(({ slug }) => slug === category))?.filter_keys ?? [];
   const attributes = Object.fromEntries(keys.map((key) => [key, get(`attr:${key}`).slice(0, 100)]).filter(([, value]) => value));
@@ -39,7 +40,7 @@ export async function CatalogView({ routeCategory, searchParams, searchPage = fa
   const correction = invalidRange ? null : await catalogCorrection(input, results);
   const pageLink = (target, omit, query = q) => {
     const params = new URLSearchParams();
-    for (const [key, value] of Object.entries({ q: query, minPrice, maxPrice, minRating, size, color, category: routeCategory ? "" : category, brand, sort: sort === "latest" ? "" : sort, available: available ? "1" : "", discounted: discounted ? "1" : "", page: target === 1 ? "" : target })) {
+    for (const [key, value] of Object.entries({ q: query, minPrice, maxPrice, minRating, size, color, category: routeCategory ? "" : category, brand: routeBrand ? "" : brand, sort: sort === "latest" ? "" : sort, available: available ? "1" : "", discounted: discounted ? "1" : "", page: target === 1 ? "" : target })) {
       if (value && key !== omit) params.set(key, value);
     }
     for (const [key, value] of Object.entries(attributes)) {
@@ -57,7 +58,7 @@ export async function CatalogView({ routeCategory, searchParams, searchPage = fa
     ["size", size],
     ["color", color],
     ["category", !routeCategory && (categoryOptions.find(({ slug }) => slug === category)?.name ?? category)],
-    ["brand", brandOptions.find(({ slug }) => slug === brand)?.name ?? brand],
+    ["brand", !routeBrand && (brandOptions.find(({ slug }) => slug === brand)?.name ?? brand)],
     ["available", available ? "فقط موجود" : ""],
     ["discounted", discounted ? "تخفیف‌دار" : ""],
     ["sort", sort === "best-selling" ? "پرفروش‌ترین" : sort === "popular" ? "بیشترین دیدگاه" : sort === "price-up" ? "کمترین قیمت" : sort === "price-down" ? "بیشترین قیمت" : ""],
@@ -65,15 +66,15 @@ export async function CatalogView({ routeCategory, searchParams, searchPage = fa
 
   return (
     <div className={searchPage ? "store-container page-shell search-page" : "store-container page-shell"}>
-      <nav className="breadcrumbs" aria-label="مسیر صفحه"><Link href="/">صفحهٔ اصلی</Link><Icon name="chevron" size={14} />{routeCategory ? <><Link href="/shop">فروشگاه</Link><Icon name="chevron" size={14} />{routeCategory.name}</> : searchPage ? "جست‌وجو" : "فروشگاه"}</nav>
+      <nav className="breadcrumbs" aria-label="مسیر صفحه"><Link href="/">صفحهٔ اصلی</Link><Icon name="chevron" size={14} />{intro ? <><Link href="/shop">فروشگاه</Link><Icon name="chevron" size={14} />{intro.name}</> : searchPage ? "جست‌وجو" : "فروشگاه"}</nav>
       {searchPage ? <header className="search-intro">
         <h1>جست‌وجوی محصولات</h1>
         <p>دوچرخه، قطعه یا تجهیزات مورد نیازت را پیدا کن.</p>
-      </header> : <h1 className="page-title">{routeCategory?.name ?? "فروشگاه"}</h1>}
+      </header> : <h1 className="page-title">{intro?.name ?? "فروشگاه"}</h1>}
       {results.demo && <PreviewNotice />}
-      {routeCategory && (routeCategory.image_key || routeCategory.description) && <section className="catalog-category-intro" aria-label="معرفی دسته">
-        {routeCategory.image_key && <ProductArt image={routeCategory.image_key} alt={routeCategory.image_alt || routeCategory.name} />}
-        {routeCategory.description && <p>{routeCategory.description}</p>}
+      {intro && (intro.image_key || intro.description) && <section className="catalog-category-intro" aria-label={routeBrand ? "معرفی برند" : "معرفی دسته"}>
+        {intro.image_key && <ProductArt image={intro.image_key} alt={intro.image_alt || intro.name} />}
+        {intro.description && <p>{intro.description}</p>}
       </section>}
       {routeCategory && <nav className="search-chips category-subnav" aria-label="زیردسته‌ها">
         {categoryOptions.filter(({ parent_slug }) => parent_slug === routeCategory.slug).map(({ slug, name }) =>
@@ -88,7 +89,7 @@ export async function CatalogView({ routeCategory, searchParams, searchPage = fa
           <summary><Icon name="filters" size={19} />فیلتر و ترتیب <Icon name="chevron" size={16} /></summary>
           <div className="catalog-option-grid">
             {!routeCategory && <label>دسته‌بندی<select name="category" defaultValue={category}><option value="">همه دسته‌ها</option>{categoryOptions.map(({ slug, name }) => <option key={slug} value={slug}>{name}</option>)}</select></label>}
-            <label>برند<select name="brand" defaultValue={brand}><option value="">همه برندها</option>{brandOptions.map(({ slug, name }) => <option key={slug} value={slug}>{name}</option>)}</select></label>
+            {!routeBrand && <label>برند<select name="brand" defaultValue={brand}><option value="">همه برندها</option>{brandOptions.map(({ slug, name }) => <option key={slug} value={slug}>{name}</option>)}</select></label>}
             <label>مرتب‌سازی<select name="sort" defaultValue={sort}><option value="latest">تازه‌ترین</option><option value="best-selling">پرفروش‌ترین</option><option value="popular">بیشترین دیدگاه</option><option value="price-up">کمترین قیمت</option><option value="price-down">بیشترین قیمت</option></select></label>
             <label className="filter-checkbox">
               <span className="store-check">
@@ -135,7 +136,7 @@ export async function CatalogView({ routeCategory, searchParams, searchPage = fa
       </nav>}
       <div className="catalog-results">
         <span>{searchPage && q ? <>نتایج «<bdi>{q}</bdi>» · </> : null}{number(results.total)} محصول</span>
-        {(q || (category && !routeCategory) || brand || available || discounted || minRating || minPrice || maxPrice || size || color || Object.keys(attributes).length > 0 || sort !== "latest") && <Link href={path}>پاک کردن فیلترها</Link>}
+        {(q || (category && !routeCategory) || (brand && !routeBrand) || available || discounted || minRating || minPrice || maxPrice || size || color || Object.keys(attributes).length > 0 || sort !== "latest") && <Link href={path}>پاک کردن فیلترها</Link>}
       </div>
       {correction && <p className="search-correction">منظورتان <Link href={pageLink(1, null, correction)}><bdi>{correction}</bdi></Link> بود؟</p>}
       {results.products.length > 0 ? <div className="product-grid">

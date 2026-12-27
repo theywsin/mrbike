@@ -3,20 +3,27 @@ import Link from "next/link";
 import { notFound, permanentRedirect } from "next/navigation";
 import { headers } from "next/headers";
 import { customerFromHeaders } from "@/server/customer";
+import { getDatabase } from "@/server/db";
 import { publishedFeedback } from "@/server/feedback";
 import ProductFeedback from "@/components/product-feedback";
 import { cache } from "react";
 import { legacyProduct, productBySlug, categories, productRecommendations, recentProductLimit } from "@/server/catalog";
 import ProductShelf from "@/components/product-shelf";
 import RecentProducts from "@/components/recent-products";
-import { shippingOptions } from "@/server/commerce/checkout";
-import { sandboxEnabled } from "@/server/commerce/payment";
+import { activeGateway, operationsSettings } from "@/server/commerce/operations";
 import ProductDetail from "@/components/product-detail";
+import MarkdownContent from "@/components/markdown-content";
+import { pageMetadata } from "@/server/page-metadata";
 import { Icon, PreviewNotice } from "@/components/store-ui";
 
 export const dynamic = "force-dynamic";
 const getProduct = cache(productBySlug);
 const canonicalOrigin = "https://mrbikebbl.ir";
+
+function routeSlug(value) {
+  try { return decodeURIComponent(value).normalize("NFC"); }
+  catch { return value; }
+}
 
 function productSchema(product, feedback) {
   const url = new URL(`/product/${encodeURIComponent(product.slug)}`, canonicalOrigin).href;
@@ -41,21 +48,24 @@ function productSchema(product, feedback) {
 }
 
 export async function generateMetadata({ params }) {
-  const { slug } = await params;
+  const { slug: rawSlug } = await params;
+  const slug = routeSlug(rawSlug);
   const product = await getProduct(slug);
   if (!product) return { title: "محصول" };
   return {
-    title: product.title, description: product.description || product.title,
-    alternates: { canonical: `/product/${encodeURIComponent(slug)}` },
+    ...pageMetadata({ seo: product.seo_data, title: product.title, description: product.description || product.title,
+      url: `/product/${encodeURIComponent(product.slug)}`, image: product.media[0]?.key ? "/api/media/" + product.media[0].key : undefined,
+      alt: product.media[0]?.alt }),
     ...(product.demo && { robots: { index: false, follow: false } }),
   };
 }
 
 export default async function ProductPage({ params }) {
-  const { slug } = await params;
+  const { slug: rawSlug } = await params;
+  const slug = routeSlug(rawSlug);
   const product = await getProduct(slug);
   if (!product) {
-    const old = await legacyProduct(`/product/${slug}`, `/product/${encodeURIComponent(slug)}`);
+    const old = await legacyProduct(`/product/${rawSlug}`, `/product/${encodeURIComponent(slug)}`);
     if (old) permanentRedirect(`/product/${encodeURIComponent(old)}`);
     notFound();
   }
@@ -66,6 +76,12 @@ export default async function ProductPage({ params }) {
     product.demo ? null : publishedFeedback(product.id),
     product.demo ? null : customerFromHeaders(await headers()),
   ]);
+  const settings = product.demo ? null : await operationsSettings();
+  const shippingMethods = settings?.enabled && activeGateway(settings) ? settings.methods : [];
+  const subscriptions = user ? (await getDatabase().query(`
+    SELECT r.variant_id FROM commerce.restock_subscriptions r JOIN commerce.variants v ON v.id=r.variant_id
+    WHERE r.user_id=$1 AND v.product_id=$2 AND r.queued_at IS NULL
+  `, [user.id, product.id])).rows.map(({ variant_id }) => variant_id) : [];
   const specs = Object.entries(product.specs);
   return (
     <div className="store-container page-shell product-page">
@@ -77,12 +93,16 @@ export default async function ProductPage({ params }) {
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(productSchema(product, feedback)).replaceAll("<", "\\u003c") }}
       />}
-      <ProductDetail hasRelated={related.length > 0} key={product.slug} product={product} shippingMethods={!product.demo && sandboxEnabled() ? shippingOptions : []} />
+      <ProductDetail hasRelated={related.length > 0} key={"detail:" + product.slug} product={product} shippingMethods={shippingMethods} restockSubscriptions={subscriptions} />
+      {product.description && <section className="specs product-description-panel" id="product-description" aria-labelledby="product-description-title">
+        <h2 id="product-description-title">توضیحات محصول</h2>
+        <MarkdownContent source={product.description} />
+      </section>}
       {specs.length > 0 && <section className="specs" id="product-specifications" aria-labelledby="product-spec-title"><h2 id="product-spec-title">مشخصات فنی</h2><dl>{specs.map(([name, value]) => <div key={name}><dt>{name}</dt><dd dir="auto">{typeof value === "object" ? JSON.stringify(value) : String(value)}</dd></div>)}</dl></section>}
       {feedback && <ProductFeedback product={product} feedback={feedback} canSubmit={Boolean(user)} />}
       <ProductShelf id="related-products-title" title="محصولات مرتبط" products={related} />
       <ProductShelf id="complementary-products-title" title="محصولات مکمل" products={complements} />
-      <RecentProducts key={product.slug} slug={product.slug} limit={recentProductLimit} />
+      <RecentProducts key={"recent:" + product.slug} slug={product.slug} limit={recentProductLimit} />
     </div>
   );
 }

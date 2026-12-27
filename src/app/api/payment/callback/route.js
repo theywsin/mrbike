@@ -5,8 +5,9 @@ import { reconcilePayment } from "@/server/commerce/payment";
 
 export async function GET(request) {
   try {
-    const authority = new URL(request.url).searchParams.get("authority");
-    const id = await reconcilePayment(authority);
+    const params = new URL(request.url).searchParams;
+    const zarinpal = params.get("Authority");
+    const id = await reconcilePayment(zarinpal ?? params.get("authority"), zarinpal ? "zarinpal" : "sandbox");
     if (!id) return privateJson({ code: "NOT_FOUND" }, 404);
     return new Response(null, {
       status: 303,

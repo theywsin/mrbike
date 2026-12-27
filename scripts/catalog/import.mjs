@@ -38,6 +38,9 @@ async function saveProduct(client, source, product) {
        RETURNING id`,
       [saved.id, variant.id, variant.sku, variant.attributes, variant.price, variant.compareAt, variant.active],
     );
+    if (variant.image) await client.query("UPDATE commerce.variants SET image_key=$2,image_alt=$3 WHERE id=$1",
+      [savedVariant.id, variant.image.key, variant.image.alt]);
+    if (variant.preorder !== undefined) await client.query("UPDATE commerce.variants SET preorder=$2 WHERE id=$1", [savedVariant.id, variant.preorder]);
     await client.query(
       `INSERT INTO commerce.inventory (variant_id, on_hand) VALUES ($1, $2)
        ON CONFLICT (variant_id) DO UPDATE SET on_hand = EXCLUDED.on_hand`,
@@ -73,6 +76,7 @@ async function storeMedia(products, directory) {
   const files = new Map();
   for (const product of products) {
     for (const image of product.media ?? []) files.set(image.key, image.bytes);
+    for (const { image } of product.variants) if (image) files.set(image.key, image.bytes);
   }
   if (!files.size) return;
   await mkdir(directory, { recursive: true });

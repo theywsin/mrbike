@@ -25,10 +25,11 @@ function countdown(ms) {
   ].map(([value, unit]) => `${digits.format(value)} ${unit}`).join(" · ");
 }
 
-export default function HomeHero({ campaigns }) {
+export default function HomeHero({ campaigns, slideSeconds = 0 }) {
   const [selectedId, select] = useState(null);
   const [elapsed, setElapsed] = useState(0);
   const startTouch = useRef(null);
+  const [paused, pause] = useState(false);
   const timed = campaigns.some((campaign) => campaign.remaining_ms !== null);
   useEffect(() => {
     if (!timed) return;
@@ -41,6 +42,12 @@ export default function HomeHero({ campaigns }) {
   const slides = active.length ? active : fallback;
   const slide = slides.find(({ id }) => id === selectedId) ?? slides[0];
   const remaining = slide.remaining_ms == null ? null : slide.remaining_ms - elapsed;
+  const nextId = slides[(slides.indexOf(slide) + 1) % slides.length].id;
+  useEffect(() => {
+    if (!slideSeconds || paused || slides.length < 2 || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const timer = setTimeout(() => select(nextId), slideSeconds * 1000);
+    return () => clearTimeout(timer);
+  }, [nextId, paused, slideSeconds, slides.length]);
 
   const artwork = slide === fallback[0] ? bike : slide === fallback[1] ? drive : null;
   function swipe(event) {
@@ -55,6 +62,8 @@ export default function HomeHero({ campaigns }) {
   }
 
   return <section className="hero" data-scene={artwork ? "studio" : "photo"} aria-label="معرفی مستربایک"
+    onPointerEnter={() => pause(true)} onPointerLeave={() => pause(false)} onFocus={() => pause(true)}
+    onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) pause(false); }}
     onTouchStart={(event) => { startTouch.current = event.touches.length === 1 ? event.touches[0] : null; }}
     onTouchCancel={() => { startTouch.current = null; }} onTouchEnd={swipe}
     style={slide.image_key ? { "--hero-image": `url("/api/media/${slide.image_key}")` } : undefined}>

@@ -110,3 +110,14 @@
 .product-policy summary { min-height: 44px; padding-block: .6rem; cursor: pointer; }
 .product-policy p { margin-block-end: .75rem; white-space: pre-wrap; overflow-wrap: anywhere; text-align: start; }
 .product-purchase-info :focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+
+.product-page .detail-summary { display: grid; gap: .75rem; }
+.product-page .detail-summary h1 { line-height: 1.35; margin: 0; }
+.detail-gallery .detail-image-trigger .product-art { aspect-ratio: 1.12; background: var(--surface); }
+.product-page .detail-state .product-prices strong { font-size: clamp(1.25rem, 3vw, 1.9rem); }
+.detail-summary .detail-spec-link { justify-self: start; }
+.product-description-panel .markdown-content { margin-block-start: .75rem; }
+@media (min-width: 64rem) {
+  .product-page .detail-grid { grid-template-columns: minmax(0, 1.2fr) minmax(0, .85fr); gap: 1.75rem; }
+  .detail-gallery { position: sticky; top: 1rem; }
+}

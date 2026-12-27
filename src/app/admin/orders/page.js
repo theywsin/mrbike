@@ -1,8 +1,8 @@
+import { Price } from "@/components/store-price";
 import Link from "next/link";
 import { requireAdmin } from "@/server/admin/access";
 import { orderList, orderStates } from "@/server/admin/orders";
 import { orderDate, orderStatus } from "@/components/order-format";
-import { priceDisplay } from "@/components/store-format";
 
 export default async function OrdersAdmin({ searchParams }) {
   await requireAdmin();
@@ -26,7 +26,7 @@ export default async function OrdersAdmin({ searchParams }) {
       <ul className="admin-records">{result.rows.map((order) => <li key={order.id}>
         <div>
           <strong><bdi>{order.id.slice(0, 8)}</bdi> · {order.recipient || "سفارش مشتری"}</strong>
-          <p>{orderStatus(order.status)} · {priceDisplay(order.total_irr)} · {orderDate(order.created_at)}</p>
+          <p>{orderStatus(order.status)} · <Price rial={order.total_irr} /> · {orderDate(order.created_at)}</p>
           {order.review && <p className="account-error">پرداخت نیازمند بررسی</p>}
         </div>
         <Link className="button account-secondary" href={`/admin/orders/${order.id}`}>جزئیات</Link>

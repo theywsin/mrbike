@@ -1,3 +1,5 @@
+import { Price } from "@/components/store-price";
+import { storeContent } from "@/server/store-content";
 import Link from "next/link";
 import { requireAdmin } from "@/server/admin/access";
 import { dashboard } from "@/server/admin/dashboard";
@@ -9,11 +11,12 @@ const dayFormat = new Intl.DateTimeFormat("fa-IR", { month: "short", day: "numer
 
 export default async function AdminPage({ searchParams }) {
   await requireAdmin();
+  const { currency } = await storeContent();
   const days = (await searchParams).days === "30" ? 30 : 7;
   const { summary, trend, recent } = await dashboard(days);
   const max = Math.max(1, ...trend.map(({ amount }) => Number(amount)));
   const cards = [
-    ["فروش دوره", priceDisplay(summary.sales), "/admin/operations/payments", "▣"],
+    ["فروش دوره", priceDisplay(summary.sales, currency), "/admin/operations/payments", "▣"],
     ["در انتظار پرداخت", number.format(summary.pending), "/admin/orders?status=pending", "◷"],
     ["در انتظار ارسال", number.format(summary.shipping), "/admin/orders?status=paid", "▤"],
     ["گونه‌های کم‌موجود", number.format(summary.low), "/admin/operations/inventory", "◇"],
@@ -34,7 +37,7 @@ export default async function AdminPage({ searchParams }) {
       <ol className="manager-chart" role="list">
         {trend.map(({ day, amount }, index) => {
           const label = dayFormat.format(new Date(day));
-          return <li key={day} aria-label={`${label}: ${priceDisplay(amount)}`} title={`${label} · ${priceDisplay(amount)}`}>
+          return <li key={day} aria-label={`${label}: ${priceDisplay(amount, currency)}`} title={`${label} · ${priceDisplay(amount, currency)}`}>
             <span className="manager-bar" style={{ "--bar-height": `${Number(amount) / max * 100}%` }} />
             <small>{days === 7 || index % 5 === 0 || index === trend.length - 1 ? label : ""}</small>
           </li>;
@@ -48,7 +51,7 @@ export default async function AdminPage({ searchParams }) {
         <tbody>{recent.map((order) => <tr key={order.id}>
           <td data-label="سفارش"><Link href={`/admin/orders/${order.id}`}><bdi>{order.id.slice(0, 8)}</bdi></Link></td>
           <td data-label="گیرنده">{order.recipient || "مشتری"}</td><td data-label="وضعیت">{orderStatus(order.status)}</td>
-          <td data-label="مبلغ">{priceDisplay(order.total_irr)}</td><td data-label="تاریخ">{orderDate(order.created_at)}</td>
+          <td data-label="مبلغ"><Price rial={order.total_irr} /></td><td data-label="تاریخ">{orderDate(order.created_at)}</td>
         </tr>)}</tbody>
       </table></div> : <p className="empty-message">هنوز سفارشی ثبت نشده است.</p>}
     </section>

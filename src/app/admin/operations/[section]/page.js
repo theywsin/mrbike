@@ -1,9 +1,9 @@
+import { Price } from "@/components/store-price";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireAdmin } from "@/server/admin/access";
 import { operations, operationRows } from "@/server/admin/dashboard";
 import { orderDate } from "@/components/order-format";
-import { priceDisplay } from "@/components/store-format";
 import { asciiDigits } from "@/components/phone";
 
 const numbers = new Intl.NumberFormat("fa-IR");
@@ -17,7 +17,7 @@ function cells(section, row) {
     ];
     case "customers": return [row.name, <bdi dir="ltr" key="phone">{row.phone}</bdi>, numbers.format(row.orders), orderDate(row.joined)];
     case "payments": return [
-      <Link key="order" href={`/admin/orders/${row.target}`}>{row.provider}</Link>, priceDisplay(row.amount_irr),
+      <Link key="order" href={`/admin/orders/${row.target}`}>{row.provider}</Link>, <Price key="amount" rial={row.amount_irr} />,
       paymentStatus[row.status], <bdi key="reference">{row.reference || "—"}</bdi>, orderDate(row.created_at),
     ];
     default: return [row.name || "—", row.entity, row.action, <bdi key="entity">{row.entity_id}</bdi>, orderDate(row.created_at)];

@@ -1,0 +1,9 @@
+.shipping-label { display: grid; gap: .75rem; max-width: 38rem; }
+.shipping-label section { border: 1px solid var(--border); padding: .8rem; }
+.shipping-label h2 { font-weight: 850; }
+@media print {
+  body:has(.shipping-label) { background: white; color: black; }
+  body:has(.shipping-label) :is(.manager-side,.manager-top,.label-actions,.store-header,.store-footer) { display:none; }
+  body:has(.shipping-label) :is(.manager,.manager-main) { display:block; width:100%; max-width:none; }
+  .shipping-label { background:white; color:black; border:0; box-shadow:none; max-width:100%; }
+}

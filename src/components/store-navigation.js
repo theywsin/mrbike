@@ -5,17 +5,20 @@ import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import StoreTheme from "./store-theme";
 import { Icon } from "./store-icon";
+import { CartCount, useCartQuantity } from "./cart-interaction";
 
 const links = [
   ["/", "صفحهٔ اصلی"],
   ["/shop", "فروشگاه"],
   ["/#categories", "دسته‌بندی‌ها"],
-  ["/#journal", "مجله و آموزش"],
+  ["/blog", "وبلاگ"],
   ["/guide", "راهنمای خرید"],
 ];
 
 export default function StoreNavigation() {
   const pathname = usePathname();
+  const cartQuantity = useCartQuantity(pathname);
+  const cartLabel = cartQuantity ? `سبد خرید، ${cartQuantity} کالا` : "سبد خرید";
   // Older browsers cannot select the document shell with :has().
   useEffect(() => {
     if (CSS.supports("selector(:has(*))")) return;
@@ -76,7 +79,7 @@ export default function StoreNavigation() {
       </nav>
       <div className="header-actions">
         <StoreTheme />
-        <Link className="icon-button" href="/cart" aria-label="سبد خرید"><Icon name="cart" /></Link>
+        <Link className="icon-button cart-icon-link" href="/cart" aria-label={cartLabel}><Icon name="cart" /><CartCount quantity={cartQuantity} /></Link>
         <Link className="icon-button" href="/account" aria-label="حساب مشتری"><Icon name="user" /></Link>
         <Link className="icon-button" href="/search" aria-label="جست‌وجوی محصولات"
           aria-current={pathname === "/search" ? "page" : undefined}
@@ -129,7 +132,7 @@ export default function StoreNavigation() {
           ["/account", "حساب من", "user", pathname === "/login" || pathname.startsWith("/account")],
         ].map(([href, label, icon, active]) =>
           <Link href={href} key={href} aria-current={active ? "page" : undefined} onClick={closeMenu}>
-            <Icon name={icon} size={21} /><span>{label}</span>
+            <span className="dock-icon"><Icon name={icon} size={21} />{icon === "cart" && <CartCount quantity={cartQuantity} />}</span><span>{label}{icon === "cart" && cartQuantity > 0 && <span className="sr-only">، {cartQuantity} کالا</span>}</span>
           </Link>)}
       </nav>
     </>

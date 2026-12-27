@@ -1,8 +1,9 @@
+import { Price } from "@/components/store-price";
 import Link from "next/link";
 import { customerDashboard, requireCustomer } from "@/server/customer";
 import { Icon } from "@/components/store-icon";
 import { orderDate, orderStatus } from "@/components/order-format";
-import { number, priceDisplay } from "@/components/store-format";
+import { number } from "@/components/store-format";
 
 const shortcuts = [
   ["/shop", "bike", "مشاهدهٔ فروشگاه"],
@@ -45,7 +46,7 @@ export default async function AccountPage() {
             <td data-label="شماره سفارش"><Link href={`/account/orders/${order.id}`}><bdi>{order.id.slice(0, 8)}</bdi></Link></td>
             <td data-label="تاریخ">{orderDate(order.created_at)}</td>
             <td data-label="وضعیت"><span className="customer-order-status" data-status={order.status}>{orderStatus(order.status)}</span></td>
-            <td data-label="مبلغ کل">{priceDisplay(order.total_irr)}</td>
+            <td data-label="مبلغ کل"><Price rial={order.total_irr} /></td>
           </tr>)}</tbody>
         </table></div> : <p className="customer-no-orders">هنوز سفارشی ثبت نکرده‌اید.</p>}
       </section>

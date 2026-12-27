@@ -1,8 +1,10 @@
+import { Price } from "@/components/store-price";
 import Link from "next/link";
+import OrderVariant from "@/components/order-variant";
 import { notFound } from "next/navigation";
 import { customerOrder, requireCustomer } from "@/server/customer";
 import { orderDate, orderStatus } from "@/components/order-format";
-import { number, priceDisplay } from "@/components/store-format";
+import { number } from "@/components/store-format";
 import PrintReceipt from "./print-receipt";
 import "./receipt.css";
 
@@ -21,6 +23,7 @@ export default async function ReceiptPage({ params }) {
     ["تخفیف", order.discount_irr],
     ["هزینهٔ ارسال", order.shipping_irr],
     ["مالیات", order.tax_irr],
+    ...(order.fee_irr !== "0" ? [["هزینهٔ جانبی", order.fee_irr]] : []),
     ["مبلغ کل سفارش", order.total_irr],
   ];
 
@@ -44,15 +47,15 @@ export default async function ReceiptPage({ params }) {
         <table>
           <thead><tr>{["کالا", "تعداد", "قیمت واحد", "جمع"].map((label) => <th scope="col" key={label}>{label}</th>)}</tr></thead>
           <tbody>{order.items.map((item) => <tr key={item.sku}>
-            <th scope="row">{item.title}<small><bdi dir="ltr">{item.sku}</bdi></small></th>
+            <th scope="row">{item.title} <OrderVariant attributes={item.attributes} /><small><bdi dir="ltr">{item.sku}</bdi></small></th>
             <td>{number(item.quantity)}</td>
-            <td>{priceDisplay(item.unit_price_irr)}</td>
-            <td>{priceDisplay(BigInt(item.unit_price_irr) * BigInt(item.quantity))}</td>
+            <td><Price rial={item.unit_price_irr} /></td>
+            <td><Price rial={BigInt(item.unit_price_irr) * BigInt(item.quantity)} /></td>
           </tr>)}</tbody>
         </table>
       </div>
       <dl className="checkout-totals receipt-totals">
-        {totals.map(([label, amount]) => <div key={label}><dt>{label}</dt><dd>{priceDisplay(amount)}</dd></div>)}
+        {totals.map(([label, amount]) => <div key={label}><dt>{label}</dt><dd><Price rial={amount} /></dd></div>)}
       </dl>
     </article>
   </div>;

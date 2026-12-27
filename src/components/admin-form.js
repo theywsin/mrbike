@@ -5,7 +5,14 @@ import { useRouter } from "next/navigation";
 
 const errors = {
   CATEGORY_CYCLE: "یک دسته نمی‌تواند زیرمجموعهٔ خودش یا یکی از زیردسته‌هایش باشد.",
+  VARIANT_ATTRIBUTES: "نام ویژگی‌ها را یکتا وارد کنید. هر تنوع باید همان ویژگی‌ها را با ترکیب متفاوت داشته باشد.",
+  UPLOAD_FAILED: "بارگذاری تصویر انجام نشد. فایل را بررسی کنید و دوباره تلاش کنید.",
+  IMAGE_REQUIRED: "ابتدا یک تصویر انتخاب کنید.",
+  IMAGE_TOO_LARGE: "حجم تصویر بیشتر از ۱۰ مگابایت است.",
+  IMAGE_FORMAT: "فرمت تصویر باید PNG، JPEG یا WebP باشد.",
+  IMAGE_GALLERY_FULL: "گالری به ظرفیت ۱۰۰ تصویر رسیده است.",
   INVALID_INPUT: "مقادیر فرم را بررسی کنید.",
+  INVALID_COMPARE_PRICE: "قیمت فروش باید از قیمت پیش از تخفیف هر تنوع کمتر باشد.",
   DUPLICATE: "این نشانی یا کد کالا قبلاً ثبت شده است.",
   RESERVED_STOCK: "موجودی کل نمی‌تواند کمتر از تعداد رزروشده باشد.",
   ORDER_NOT_PAID: "ارسال تنها برای سفارش پرداخت‌شده قابل ثبت است.",
@@ -16,7 +23,30 @@ const errors = {
   FORBIDDEN: "مجوز این عملیات را ندارید.",
 };
 
-export default function AdminForm({ entity, fixed, children, label = "ذخیره", destination, media = false }) {
+async function uploadImage(file) {
+  const response = await fetch("/api/admin/media?library=1&action=upload", { method: "POST", body: file });
+  const image = await response.json().catch(() => null);
+  if (!response.ok || !image?.key) throw new Error(image?.code ?? "UPLOAD_FAILED");
+  return image.key;
+}
+
+function collectAttributes(data, prefix) {
+  const keys = data.getAll(prefix + "attribute_key");
+  const values = data.getAll(prefix + "attribute_value");
+  const originals = data.getAll(prefix + "attribute_original");
+  const entries = [];
+  for (const [index, raw] of keys.entries()) {
+    const key = raw.trim();
+    const value = values[index]?.trim();
+    if (!key && !value) continue;
+    if (!key || !value || entries.some(([name]) => name === key)) throw new Error("VARIANT_ATTRIBUTES");
+    const original = originals[index] ? JSON.parse(originals[index]) : undefined;
+    entries.push([key, original !== undefined && JSON.stringify(original) === value ? original : value]);
+  }
+  return Object.fromEntries(entries);
+}
+
+export default function AdminForm({ entity, fixed, children, label = "ذخیره", destination, redirectTo, confirmMessage, media = false }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
@@ -24,9 +54,11 @@ export default function AdminForm({ entity, fixed, children, label = "ذخیره
 
   async function submit(event) {
     event.preventDefault();
-    if (busy) return;
+    if (busy || (confirmMessage && !window.confirm(confirmMessage))) return;
     const form = event.currentTarget;
-    const fields = Object.fromEntries(new FormData(form));
+    const formData = new FormData(form);
+    const fields = Object.fromEntries(formData);
+    if (entity === "product_bulk" || entity === "variant_bulk") fields.ids = formData.getAll("ids");
     setBusy(true);
     setError(false);
     setMessage("");
@@ -37,24 +69,53 @@ export default function AdminForm({ entity, fixed, children, label = "ذخیره
         url += "/media?" + new URLSearchParams({ ...params, ...fixed });
         body = file;
       } else {
-        for (const field of ["specs", "attributes"]) {
-          if (field in fields) fields[field] = JSON.parse(fields[field] || "{}");
+        const initialImage = fields.initial_image;
+        delete fields.initial_image;
+        if (initialImage instanceof File && initialImage.size) fields.initial_image_key = await uploadImage(initialImage);
+        if (entity === "product" && fields.product_kind) {
+          const variants = new Map();
+          for (const name of Object.keys(fields)) {
+            const match = /^variant_(\d+)_(.+)$/.exec(name);
+            if (!match) continue;
+            const [, index, key] = match;
+            if (!variants.has(index)) variants.set(index, { active: false, preorder: false });
+            const row = variants.get(index);
+            if (key === "image_file") {
+              if (fields[name] instanceof File && fields[name].size) row.image_key = await uploadImage(fields[name]);
+            } else if (!key.startsWith("attribute_")) {
+              row[key] = ["active", "preorder"].includes(key) ? fields[name] === "on" : fields[name];
+            }
+            delete fields[name];
+          }
+          fields.variants = [...variants.values()];
+          if (fields.product_kind === "variable") {
+            for (const [index, variant] of variants) variant.attributes = collectAttributes(formData, `variant_${index}_`);
+          }
         }
-        if (form.elements.namedItem("active")) fields.active = fields.active === "on";
+        if (entity === "variant" && formData.has("attribute_key")) fields.attributes = collectAttributes(formData, "");
+        for (const field of ["specs", "attributes"]) {
+          if (typeof fields[field] === "string") fields[field] = JSON.parse(fields[field] || "{}");
+        }
+        for (const name of ["active", "preorder"]) {
+          if (form.elements.namedItem(name)) fields[name] = fields[name] === "on";
+        }
         body = JSON.stringify({ ...fields, ...fixed, entity });
         headers = { "Content-Type": "application/json" };
       }
       const response = await fetch(url, { method: "POST", headers, body });
       if (response.status === 401) {
-        router.replace("/login?next=admin");
+        router.replace("/admin-login");
         return;
       }
-      const result = await response.json();
-      if (!response.ok) throw new Error(result.code);
-      if (destination && result.id) router.push(destination + result.id);
+      const result = await response.json().catch(() => null);
+      if (!response.ok || !result) throw new Error(result?.code ?? (media ? "UPLOAD_FAILED" : "UNAVAILABLE"));
+      if (redirectTo) { router.push(redirectTo); router.refresh(); }
+      else if (destination && result.id) router.push(destination + result.id);
       else {
         if (!fixed?.id || media) form.reset();
-        setMessage("ثبت شد.");
+        setMessage(entity === "variant_generate" ? `${result.created} ترکیب تازه ساخته شد.` :
+          entity === "sms_dispatch" ? ({ accepted: "سرویس پیامک را پذیرفت.", review: "نتیجهٔ ارسال نیازمند بررسی است.", cancelled: "ارسال لغو شد.", empty: "این پیام دیگر در صف نیست." }[result.result] ?? "نتیجه ثبت شد.") :
+          ["sms_reminder", "sms_marketing"].includes(entity) ? `${result.created} پیام به صف اضافه شد.` : "ثبت شد.");
         router.refresh();
       }
     } catch (failure) {
