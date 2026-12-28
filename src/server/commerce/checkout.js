@@ -25,7 +25,7 @@ async function quote(client, userId, addressId, shippingId, lines, couponCode, l
   if (!lines.length) throw new CommerceError("EMPTY_CART");
   if (lines.some((line) => !line.active || line.stock < line.quantity)) throw new CommerceError("OUT_OF_STOCK");
 
-  const totals = await bill(client, lines, method, couponCode, lock, settings.rate, settings.fee);
+  const totals = await bill(client, lines, method, couponCode, lock, settings.rate, settings.fee, userId);
   if (!totals.couponValid) throw new CommerceError("COUPON_INVALID");
   const total = BigInt(totals.total);
   if (total > 9223372036854775807n || (provider === "zarinpal" && (total <= 0n || total > BigInt(Number.MAX_SAFE_INTEGER)))) throw new CommerceError("INVALID_TOTAL", 400);
@@ -82,6 +82,9 @@ export async function createOrder(context, input) {
       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, now() + interval '15 minutes')
       RETURNING id, total_irr
     `, [context.user.id, input.requestKey, current.address, current.method.label, current.subtotal, current.shipping, current.discount, current.tax, current.fee, current.couponCode]);
+    if (current.couponCode) await client.query(
+      "UPDATE commerce.coupons SET redeemed_order=$2 WHERE code=$1 AND ride_owner=$3",
+      [current.couponCode,order.id,context.user.id]);
     await client.query("INSERT INTO commerce.order_reservations (order_id) VALUES ($1)", [order.id]);
     for (const line of lines) {
       await client.query("UPDATE commerce.inventory SET reserved = reserved + $2 WHERE variant_id = $1", [line.id, line.quantity]);

@@ -12,6 +12,7 @@ import { test } from "node:test";
 import { pathToFileURL } from "node:url";
 import { promisify } from "node:util";
 import { Client } from "pg";
+import { createRide } from "../src/ride/engine.mjs";
 
 const run = promisify(execFile);
 
@@ -254,4 +255,30 @@ test("checkout, last-unit concurrency and payment reconciliation through Postgre
   assert.equal((await payment(mismatchAuthority)).status, "review");
   assert.equal((await order(mismatch.orderId)).status, "pending");
   assert.deepEqual(await stock(helmet), { on_hand: 8, reserved: 1 });
+
+  await t.test("ride rewards are verified, personal and single-use", async () => {
+    const ride = (data) => request("/api/ride", data, winner.cookie);
+    assert.equal((await request("/api/ride", { action: "start" })).status, 401);
+    const { run, seed } = await json(await ride({ action: "start" }));
+    const { state, step } = createRide(seed);
+    const moves = [[47, "U"], [121, "D"]];
+    while (!state.crashed) step(moves.find(([tick]) => tick === state.tick)?.[1]);
+    const data = { action: "finish", run, ticks: state.tick, moves, coins: 9999 };
+    assert.equal((await ride(data)).status, 422);
+    await db.query("UPDATE commerce.riders SET started=now()-interval '30 seconds' WHERE run=$1", [run]);
+    const [reward, duplicate] = await Promise.all([ride(data).then(r => json(r)), ride(data).then(r => json(r))]);
+    assert.deepEqual(reward, duplicate);
+    assert.equal(reward.coins, 6);
+    assert.equal(reward.amount, 20000);
+    assert.match(reward.code, /^RIDE-[A-F0-9]{20}$/);
+    await json(await cart(helmet, 1, loser.cookie));
+    assert.equal((await applyCoupon(reward.code, loser.cookie)).status, 409);
+    await json(await cart(helmet, 1, winner.cookie));
+    assert.equal((await json(await applyCoupon(reward.code, winner.cookie))).discount, "200000");
+    const quote = await offer(winner.cookie, winner.address);
+    assert.equal(quote.discount, "200000");
+    await json(await place(quote, winner.cookie, winner.address));
+    await json(await cart(helmet, 1, winner.cookie));
+    assert.equal((await applyCoupon(reward.code, winner.cookie)).status, 409);
+  });
 });

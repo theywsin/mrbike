@@ -73,7 +73,7 @@ export async function lockedCart(client, { user, guest }, create = false) {
     }
     cart.cookie = null;
   }
-  return cart;
+  return { ...cart, owner: user.id };
 }
 
 export async function cartLines(client, id, lock = false) {
@@ -110,7 +110,7 @@ async function cartSnapshot(client, cart, shipping, settings) {
     lines: lines.map((line) => ({ ...line, alternatives: [...new Map(variants
       .filter((variant) => variant.product_id === line.product_id && variant.id !== line.id)
       .map((variant) => [variant.id, variant])).values()] })),
-    ...await bill(client, lines, method, cart?.coupon_code ?? null, false, rate, fee),
+    ...await bill(client, lines, method, cart?.coupon_code ?? null, false, rate, fee, cart?.owner),
     method: method?.id ?? "", shippingOptions, checkoutAvailable: settings.enabled && Boolean(method && activeGateway(settings)), cookie: cart?.cookie,
   };
 }
@@ -131,7 +131,7 @@ export async function changeCartOptions(context, input) {
     if (!shipping && (input.action !== "coupon" || settings.methods.length > 0)) throw new CommerceError("INVALID_INPUT", 400);
     if (input.action === "coupon") {
       if (!cart) throw new CommerceError("EMPTY_CART");
-      const totals = await bill(client, await cartLines(client, cart.id), shipping, code || null, true, settings.rate, settings.fee);
+      const totals = await bill(client, await cartLines(client, cart.id), shipping, code || null, true, settings.rate, settings.fee, context.user?.id);
       if (!totals.couponValid) throw new CommerceError("COUPON_INVALID");
       await client.query("UPDATE commerce.carts SET coupon_code = $2 WHERE id = $1", [cart.id, code || null]);
       cart.coupon_code = code || null;

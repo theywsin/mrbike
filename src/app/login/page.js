@@ -14,7 +14,7 @@ export default async function LoginPage({ searchParams }) {
     ? `/product/${encodeURIComponent(product)}#product-feedback` : null;
   const option = shippingOptions.find(({ id }) => id === shipping);
   const checkout = option ? `/checkout?shipping=${option.id}` : "/checkout";
-  const destination = next === "checkout" ? checkout : next === "admin" ? "/admin" : productPath ?? "/account";
+  const destination = next === "ride" ? "/ride" : next === "checkout" ? checkout : next === "admin" ? "/admin" : productPath ?? "/account";
   if (await customerFromHeaders(await headers())) redirect(destination);
   return <div className="store-container page-shell">
     <section className="login-card otp-card">

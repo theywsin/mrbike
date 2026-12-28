@@ -294,3 +294,8 @@ body:has(.store-home) .store-footer nav strong { display: block; margin-block-en
 @media (min-width: 48rem) {
   .store-home .category-grid .category-card .product-art { max-height: 10rem; }
 }
+.ride-banner { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:1rem; margin-block:1.75rem; border-radius:1rem; position:relative; isolation:isolate; overflow:hidden; background:#151922; color:white; padding:1.5rem; }
+.ride-banner img { object-fit:cover; object-position:center 38%; z-index:-2; }
+.ride-banner::before { content:""; position:absolute; inset:0; z-index:-1; background:linear-gradient(90deg,#12121266,#121212ed); }
+.ride-banner strong { font-size:1.35rem; font-weight:900; }
+.ride-banner span { background:#bc241b; border-radius:.75rem; padding:.75rem 1rem; font-weight:750; }

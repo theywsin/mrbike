@@ -1,3 +1,4 @@
+import DesignCredit from "./design-credit";
 import { Price } from "@/components/store-price";
 import Image from "next/image";
 import Link from "next/link";
@@ -33,6 +34,7 @@ export function Footer({ settings }) {
           {settings.footerText && <p>{settings.footerText}</p>}
           {settings.contactPhone && <p><a dir="ltr" href={"tel:" + settings.contactPhone.replace(/[^+\d]/g, "")}>{settings.contactPhone}</a></p>}
           {settings.contactEmail && <p><a dir="ltr" href={"mailto:" + encodeURIComponent(settings.contactEmail).replace("%40", "@")}>{settings.contactEmail}</a></p>}
+          <p><DesignCredit /></p>
           {settings.sealHref && <a href={settings.sealHref} target="_blank" rel="noopener noreferrer">
             {settings.seal_key ? <Image src={"/api/media/" + settings.seal_key} alt={settings.seal_alt || "نماد اعتماد الکترونیکی"} width={90} height={90} /> : "استعلام اینماد"}
           </a>}

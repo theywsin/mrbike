@@ -89,6 +89,10 @@ export default async function HomePage() {
           </HomeRail>
         </section>}
 
+        <Link className="ride-banner" href="/ride" prefetch={false}>
+          <Image src="/ride/road.png" alt="" fill sizes="(max-width: 48rem) 100vw, 75vw" />
+          <strong>رکاب بزن، تخفیف بگیر</strong><span>بازی جادهٔ ساحلی ←</span>
+        </Link>
         <section hidden={!show("benefits")} className="home-benefits" aria-labelledby="why-mrbike">
           <div><h2 id="why-mrbike">{titles.benefits}</h2><Link href="/guide">راهنمای خرید <Icon name="arrow" size={18} /></Link></div>
           {Object.entries(settings.benefits).filter(([, label]) => label).map(([icon, label]) => <div key={icon}><Icon name={icon} size={29} /><span>{label}</span></div>)}
