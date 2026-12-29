@@ -1,0 +1,10 @@
+services:
+  db:
+    ports: !reset []
+    restart: unless-stopped
+  app:
+    restart: unless-stopped
+    volumes:
+      - catalog_media:/app/catalog-media
+volumes:
+  catalog_media:
