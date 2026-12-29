@@ -4,16 +4,17 @@ import { useState, useRef, useEffect } from "react";
 import Link from "next/link";
 import DesignCredit from "@/components/design-credit";
 
-const riders = {nima:"نیما", sina:"سینا"};
-import { createRide, hz, prizes, score, speedAt } from "@/ride/engine.mjs";
+// Keep the original skin IDs so saved selections still match the same bikes.
+const riders = {nima:"سینا", sina:"نیما"};
+import { createRide, hz, score, speedAt } from "@/ride/engine.mjs";
 import { number } from "@/components/store-format";
 
 const keys={ArrowUp:"U",ArrowDown:"D",ArrowLeft:"L",ArrowRight:"R"," ":"U"};
 const controls=[["L","←","چپ"],["D","↓","سر خوردن"],["U","↑","پرش"],["R","→","راست"]];
-function approachingObstacle(state) {
+function approachingObstacle(state, rules) {
   const ahead=state.objects.find(o=>o.type!=="coin" && o.lane===state.lane && o.z>state.distance);
   if(!ahead || state.jump || state.slide)return "";
-  const time=(ahead.z-state.distance)/speedAt(state.tick);
+  const time=(ahead.z-state.distance)/speedAt(state.tick, rules);
   if(time>1.3)return "";
   if(ahead.type==="peykan"||ahead.type==="pride")return "خط عوض کن";
   const gate=ahead.type==="gate";
@@ -27,12 +28,15 @@ async function send(body) {
   return res.json();
 }
 
-export default function Ride({signed,best,code}) {
+export default function Ride({signed,best,code,initialRules}) {
+  const [rules,setRules]=useState(initialRules);
+  const {prizes}=rules;
   const canvas=useRef(null), game=useRef(null), touch=useRef(null), scene=useRef(null);
   const [mode,setMode]=useState("intro"), [record,setRecord]=useState(best);
   const [reward,setReward]=useState(code),[copied,setCopied]=useState(false);
   const [hud,setHud]=useState({coins:0,score:0});
   const [result,setResult]=useState(null), [error,setError]=useState("");
+  const [bike,setBike]=useState(0);
   const [character,setCharacter]=useState("nima");
   function choose(id){
     setCharacter(id);
@@ -45,21 +49,28 @@ export default function Ride({signed,best,code}) {
     Promise.resolve().then(()=>{
       if(live)try { if(localStorage.getItem("ride-character")==="sina")setCharacter("sina"); } catch {}
     });
-    import("@/ride/scene").then(({makeScene})=>{
+    import("@/ride/scene").then(async ({makeScene})=>{
       if(!live)return;
-      scene.current=makeScene(canvas.current);
-      scene.current.warmup(createRide(0).state);
+      const world=await makeScene(canvas.current);
+      if(!live){world.dispose();return;}
+      scene.current=world;
+      scene.current.warmup(createRide(0,initialRules).state);
       if(!signed)try {setRecord(Number(localStorage.getItem('ride-best'))||0);} catch {}
       setReady(true);
     }).catch(()=>{if(live)setError("اجرای سه‌بعدی ممکن نشد. پشتیبانی WebGL مرورگر را بررسی کنید.")});
     return ()=>{live=false;scene.current?.dispose();};
-  },[signed]);
+  },[signed,initialRules]);
 
   async function begin(){
     setError(""); setMode("loading"); setResult(null);setCopied(false);
     try {
-      const session=signed ? await send({action:"start"}) : {seed:Math.floor(Math.random()*2**32)};
-      game.current={...createRide(session.seed),character,moves:[],run:session.run,queued:null};
+      const session=signed ? await send({action:"start"}) : {
+        seed:Math.floor(Math.random()*2**32),
+        rules:await fetch("/api/ride",{cache:"no-store"}).then(res=>res.ok?res.json():initialRules).catch(()=>initialRules),
+      };
+      setRules(session.rules);
+      if(signed)setRecord(session.best);
+      game.current={...createRide(session.seed,session.rules),rules:session.rules,character,bike,moves:[],run:session.run,queued:null};
       setHud({score:0,coins:0});
 
       setMode("running");
@@ -114,13 +125,13 @@ export default function Ride({signed,best,code}) {
         if(g.state.crashed)break;
       }
       if(now-lastDraw>=15 || g.state.crashed){
-        scene.current.draw(g.state,previous,g.state.crashed?1:acc*hz/1000,now,g.character);
+        scene.current.draw(g.state,previous,g.state.crashed?1:acc*hz/1000,now,g.character,g.bike);
         lastDraw=now;
       }
       if(now-lastHud>=80 || g.state.coins!==previousCoins || g.state.crashed){
         lastHud=now;
         previousCoins=g.state.coins;
-        setHud({score:score(g.state),coins:g.state.coins,hint:approachingObstacle(g.state)});
+        setHud({score:score(g.state),coins:g.state.coins,hint:approachingObstacle(g.state,g.rules)});
       }
       if(g.state.crashed){finish();return;}
       id=requestAnimationFrame(frame);
@@ -180,23 +191,39 @@ export default function Ride({signed,best,code}) {
                   </label>)}
               </div>
             </fieldset>
+            <fieldset className="bike-picker" disabled={mode==="loading"}>
+              <legend>طرح دوچرخه</legend>
+              {["قرمز کوهستان","مشکی","سفید شهری","فیروزه‌ای","آبی","قرمز جاده","کلاسیک","نارنجی"].map((name,i)=>
+                <label key={name} title={name} style={{backgroundPosition: (i%4)*100/3+"% "+(i<4?0:100)+"%"}}>
+                  <input type="radio" name="bike" aria-label={name} checked={bike===i} onChange={()=>setBike(i)} />
+                </label>)}
+            </fieldset>
             <p>با کشیدن انگشت یا کلیدهای جهت‌دار خط عوض کن، بپر و از زیر مانع رد شو.</p>
             <div className="ride-prizes">{prizes.map(([min,amount])=><div key={min}>
-              <b><i className="ride-coin"/>{number(min)} سکه</b><span>{number(amount/1000)} هزار تومان</span>
+              <b><i className="ride-coin"/>{number(min)} سکه</b><span>{number(amount)} تومان</span>
             </div>)}</div>
             <details className="ride-terms">
               <summary>شرایط دریافت تخفیف</summary>
-              <p>بعد از ورود، اولین دور با حداقل ۵ سکه در هر روز به وقت تهران جایزه می‌گیرد. کد شخصی یک‌بارمصرف با اعتبار ۲۴ ساعت برای خرید حداقل ۵۰۰ هزار تومان است و هنگام ثبت سفارش مصرف می‌شود.</p>
+              <p>بعد از ورود، اولین دور با حداقل {number(prizes[0][0])} سکه در هر روز به وقت تهران جایزه می‌گیرد. کد شخصی یک‌بارمصرف با اعتبار ۲۴ ساعت برای خرید حداقل ۵۰۰ هزار تومان است و هنگام ثبت سفارش مصرف می‌شود.</p>
             </details>
           </> : <>
+            <span aria-hidden="true" className="bike-result" style={{backgroundPosition:(bike%4)*100/3+"% "+(bike<4?0:100)+"%"}} />
             <div className="ride-kicker">رکاب ساحلی با {riders[character]}</div>
             <h1>{mode==="paused"?"مکث":mode==="saving"?"ثبت نتیجه…":"پایان مسیر"}</h1>
             <p>امتیاز {number(hud.score)} · {number(hud.coins)} سکه</p>
           </>}
-          {result&&signed&&<p>{result.code ? `${number(result.amount)} تومان تخفیف گرفتی!` : result.dailyLimit ? "جایزهٔ امروز را قبلاً گرفتی." : "برای جایزه حداقل ۵ سکه جمع کن."}</p>}
+          {result&&signed&&<p>{result.code ? `${number(result.amount)} تومان تخفیف گرفتی!` : result.dailyLimit ? "جایزهٔ امروز را قبلاً گرفتی." : `برای جایزه حداقل ${number(prizes[0][0])} سکه جمع کن.`}</p>}
           {reward&&<div className="ride-reward">
             <code dir="ltr">{reward}</code>
-            <button onClick={async()=>{try{await navigator.clipboard.writeText(reward);setCopied(true);}catch{setError("کد را انتخاب و کپی کنید.")}}}>{copied?"کپی شد":"کپی کد"}</button>
+            <button onClick={async()=>{
+              try {
+                await navigator.clipboard.writeText(reward);
+                setCopied(true);
+                setError("");
+              } catch {
+                setError("کپی خودکار ممکن نشد. کد را انتخاب و کپی کنید.");
+              }
+            }}>{copied?"کپی شد":"کپی کد"}</button>
             <Link href="/cart">سبد خرید ←</Link>
           </div>}
           {error&&<p role="alert">{error}</p>}
@@ -210,6 +237,11 @@ export default function Ride({signed,best,code}) {
             {!intro&&<button className="ride-switch" onClick={()=>{setResult(null);setError("");setMode("intro");}}>تغییر دوچرخه‌سوار</button>}
           </>}
         </div>
+        {!intro && mode!=="paused" && <aside className="ride-branch">
+          <strong>فروشگاه مستر بایک</strong>
+          <span>مازندران، بابلسر، جنب دریاکنار</span>
+          <a href="https://www.instagram.com/mrbikebbl/" target="_blank" rel="noopener noreferrer">فالو کنید <bdi dir="ltr">@mrbikebbl</bdi></a>
+        </aside>}
         <footer className="ride-credit"><DesignCredit /></footer>
       </section>
     </div>}

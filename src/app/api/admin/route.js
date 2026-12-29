@@ -17,7 +17,10 @@ import { saveOperations } from "@/server/admin/operations";
 
 import { dispatchSmsJob, enqueueMarketing, enqueueReminder, saveSmsSettings, recordSmsDelivery } from "@/server/admin/sms";
 
+import { saveRideSettings, saveRideRecord } from "@/server/admin/ride";
+
 const operations = new Map([
+  ["ride_settings", saveRideSettings], ["ride_record", saveRideRecord],
   ["sms_settings", saveSmsSettings], ["sms_delivery", recordSmsDelivery], ["sms_dispatch", dispatchSmsJob], ["sms_marketing", enqueueMarketing], ["sms_reminder", enqueueReminder],
   ["operations", saveOperations],
   ["blog_article", saveBlogArticle], ["store_content", saveStoreContent], ["page_metadata", savePageMetadata],

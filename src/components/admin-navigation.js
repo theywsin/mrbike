@@ -21,7 +21,7 @@ const groups = [
     ["/admin/taxonomy", "⊞", "دسته‌ها و برندها"],
     ["/admin/operations/inventory", "▧", "موجودی"],
   ]],
-  ["مدیریت", [["/admin/campaigns", "▣", "بنر و کمپین"], ["/admin/store-content", "⚙", "محتوای سایت"], ["/admin/settings", "⚙", "تنظیمات سفارش"], ["/admin/sms", "▤", "پیامک‌ها"], ["/admin/operations/activity", "◷", "گزارش فعالیت"]]],
+  ["مدیریت", [["/admin/ride", "⚡", "مدیریت بازی"], ["/admin/campaigns", "▣", "بنر و کمپین"], ["/admin/store-content", "⚙", "محتوای سایت"], ["/admin/settings", "⚙", "تنظیمات سفارش"], ["/admin/sms", "▤", "پیامک‌ها"], ["/admin/operations/activity", "◷", "گزارش فعالیت"]]],
 ];
 
 export default function AdminNavigation() {

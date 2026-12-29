@@ -261,7 +261,7 @@ test("checkout, last-unit concurrency and payment reconciliation through Postgre
     assert.equal((await request("/api/ride", { action: "start" })).status, 401);
     const { run, seed } = await json(await ride({ action: "start" }));
     const { state, step } = createRide(seed);
-    const moves = [[47, "U"], [121, "D"]];
+    const moves = [[35, "U"], [94, "D"]];
     while (!state.crashed) step(moves.find(([tick]) => tick === state.tick)?.[1]);
     const data = { action: "finish", run, ticks: state.tick, moves, coins: 9999 };
     assert.equal((await ride(data)).status, 422);
@@ -280,5 +280,54 @@ test("checkout, last-unit concurrency and payment reconciliation through Postgre
     await json(await place(quote, winner.cookie, winner.address));
     await json(await cart(helmet, 1, winner.cookie));
     assert.equal((await applyCoupon(reward.code, winner.cookie)).status, 409);
+  });
+
+  await t.test("ride admin protects settings, snapshots each run and edits records without issuing coupons", async () => {
+    const phone = "09121114413";
+    const manager = await login(phone);
+    const settings = {entity:"ride_settings", revision:1, startSpeed:"۲۰", maxSpeed:20, coinCount:3,
+      threshold0:7, threshold1:14, threshold2:27, amount0:31250, amount1:60000, amount2:140000};
+    const save = data => request("/api/admin", data, manager);
+    assert.equal((await request("/api/admin", settings)).status,401);
+    assert.equal((await save(settings)).status,403);
+    await run(process.execPath, ["scripts/grant-admin.mjs",phone], {env});
+    assert.equal((await request("/admin/ride",null,manager)).status,200);
+    for (const invalid of [{startSpeed:22},{maxSpeed:41},{coinCount:0},{coinCount:5},
+      {threshold0:3},{threshold2:12},{amount0:-1},{amount2:500001},{amount1:1},{startSpeed:[11]}]) {
+      assert.equal((await save({...settings,...invalid})).status,400);
+    }
+    await json(await save(settings));
+    assert.equal((await save(settings)).status,409);
+    const ride = data => request("/api/ride",data,loser.cookie);
+    const session = await json(await ride({action:"start", rules:{coinCount:999}}));
+    assert.deepEqual(session.rules,await json(await request("/api/ride")));
+    assert.equal(session.rules.coinCount,3);
+    assert.equal(session.rules.startSpeed,20);
+    const {state,step} = createRide(session.seed,session.rules);
+    const moves = [[31,"U"],[84,"D"]];
+    while(!state.crashed) step(moves.find(([tick])=>tick===state.tick)?.[1]);
+    assert.equal(state.coins,9);
+    await json(await save({...settings, revision:2, coinCount:1, startSpeed:9, amount0:12345}));
+    const {rows:[rider]} = await db.query("UPDATE commerce.riders SET started=now()-interval '30 seconds' WHERE run=$1 RETURNING user_id",[session.run]);
+    const data = {action:"finish",run:session.run,ticks:state.tick,moves,rules:{},amount:999999};
+    const result = await json(await ride(data));
+    assert.equal(result.amount,31250);
+    assert.equal(result.coins,9);
+    const record = {entity:"ride_record",id:session.run,user:rider.user_id,previous:result.best,best:"۱۲۳۴"};
+    assert.equal((await request("/api/admin",record,loser.cookie)).status,403);
+    assert.equal((await save({...record,best:-1})).status,400);
+    await json(await save(record));
+    assert.equal((await save(record)).status,409);
+    assert.equal((await json(await ride(data))).best,1234);
+    await json(await save({...record,previous:1234,best:0}));
+    assert.deepEqual(await json(await ride(data)),{...result,best:0});
+    const {rows:codes} = await db.query("SELECT code,value FROM commerce.coupons WHERE ride_owner=$1",[rider.user_id]);
+    assert.deepEqual(codes,[{code:result.code,value:"312500"}]);
+    const {rows:logs} = await db.query("SELECT action FROM commerce.admin_audit WHERE entity IN ('ride_record','ride_settings')");
+    assert.equal(logs.length,4);
+    const next = await json(await ride({action:"start"}));
+    assert.equal(next.best,0);
+    assert.equal(next.rules.coinCount,1);
+    assert.equal((await save({...record,previous:0})).status,409);
   });
 });

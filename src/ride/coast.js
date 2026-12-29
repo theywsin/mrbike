@@ -67,7 +67,7 @@ function signs(group){
     ctx.strokeStyle="#f1fbff";ctx.lineWidth=7;
     ctx.strokeRect(10,10,748,236);
     ctx.fillStyle="white";ctx.font="bold 85px Arial";
-    ctx.fillText("بابلسر",424,104);ctx.fillText("دریاکنار",427,212);
+    ctx.fillText("بابلسر",424,104);ctx.fillText("به سمت بابل",427,212);
     ctx.fillText("↑",105,105);ctx.fillText("↑",105,210);
     ctx.fillStyle="#d91818";ctx.fillRect(768,0,256,512);
     ctx.fillStyle="white";ctx.font="bold 78px Arial";
@@ -92,7 +92,7 @@ function signs(group){
     data.uv.push(u,v,u+du,v,u+du,v+dv,u,v+dv);
     data.index.push(base,base+1,base+2,base,base+2,base+3);
   }
-  sign(-3.87,5.25,-21,3.79,1.8,0);
+  sign(-3.15,5.25,-29,4.45,1.8,0);
   sign(6.71,2.49,-21,3.51,1.39,1);
   for(let i=0;i<4;i++)sign((i%2?1:-1)*5.034,3.53,-6.9-i*15,.884,1.85,2);
   const g=new T.BufferGeometry();
@@ -163,7 +163,29 @@ export function makeCoast(scene,shadowMat){
   sails.setAttribute("position",new T.Float32BufferAttribute([0,0,0,2.2,0,0,0,4.7,0],3));
   const sail=batch(sails,8,new T.MeshBasicMaterial({side:T.DoubleSide}));
   signs(tile);
-  box(iron,-5.24,2.62,-21.1,.143,5.24,.15);
+  const panel=new T.PlaneGeometry(4.65,1.67);
+  const ads=[
+    ["فروشگاه مستر بایک","مازندران، بابلسر، جنب دریاکنار","#c51b22"],
+    ["فالو کنید","@mrbikebbl","#9b2078"],
+    ["مستر بایک","دوچرخه و تجهیزات","#192438"],
+  ].map(([title,line,color],i)=>new T.MeshBasicMaterial({map:paint(768,276,ctx=>{
+    ctx.fillStyle=color;ctx.fillRect(0,0,768,276);
+    ctx.fillStyle="#101521";ctx.fillRect(0,133,768,143);
+    ctx.fillStyle="white";ctx.textAlign="center";ctx.direction="rtl";
+    ctx.font="bold 80px Vazirmatn, Arial";ctx.fillText(title,384,96,722);
+    if(i===1)ctx.direction="ltr";
+    ctx.font=i===1?"bold 94px Arial":"bold 58px Vazirmatn, Arial";
+    ctx.fillText(line,384,224,724);
+    ctx.fillStyle="#ff4437";ctx.fillRect(0,267,768,9);
+  })}));
+  for(const [side,z,index] of [[1,-12,0],[-1,-23,1],[1,-34,2],[-1,-46,0],[1,-57,1]]){
+    const board=new T.Mesh(panel,ads[index]);
+    board.position.set(side*5.94,3.2,z);
+    board.rotation.y=-side*.33;
+    tile.add(board);
+    box(iron,side*5.94,1.55,z-.12,.17,3.3,.17);
+  }
+  box(iron,-5.24,2.62,-29.1,.143,5.24,.15);
   for(const x of [5.51,7.88])box(0x753f24,x,1.27,-21.12,.148,2.53,.152);
   box(0xe4c198,8.35,-.197,-30,7.3,.24,60);
   box(0x20acde,48,-.226,-30,73,.24,60);

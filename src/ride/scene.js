@@ -1,3 +1,4 @@
+import { makeCyclists } from "./cyclists";
 import * as T from "three";
 import { shapes,shadowMaterial } from "./geometry";
 import { makeRider } from "./rider";
@@ -6,11 +7,11 @@ import { makeTraffic } from "./traffic";
 
 function makeCoins({batch,tube}){
   let ready=false;
-  const map=new T.TextureLoader().load("/ride/items.png",()=>{ready=true;});
+  const map=new T.TextureLoader().load("/ride/items-transparent.png",()=>{ready=true;});
   map.colorSpace=T.SRGBColorSpace;
   map.repeat.set(134/1536,141/1024);
   map.offset.set(427/1536,1-942/1024);
-  const disc=batch(new T.CircleGeometry(.376,24),10,new T.MeshBasicMaterial({map,side:T.DoubleSide}));
+  const disc=batch(new T.CircleGeometry(.376,24),12,new T.MeshBasicMaterial({map,side:T.DoubleSide}));
   return (x,z,phase)=>{
     const angle=Math.sin(phase)*1.12,y=.989+.083*Math.cos(phase);
     tube(0xffae0b,x,y,z,.806,.133,.806,Math.PI/2,0,-angle);
@@ -18,7 +19,10 @@ function makeCoins({batch,tube}){
   };
 }
 
-export function makeScene(canvas){
+export async function makeScene(canvas){
+  const map=await new T.TextureLoader().loadAsync("/ride/coastal-riders.png");
+  map.colorSpace=T.SRGBColorSpace;
+  map.anisotropy=4;
   const renderer=new T.WebGLRenderer({canvas,alpha:true,antialias:true,powerPreference:"high-performance"});
   const scene=new T.Scene(),camera=new T.PerspectiveCamera(54,1,.1,110);
   scene.fog=new T.Fog(0xcbe4f9,30,81);
@@ -31,8 +35,9 @@ export function makeScene(canvas){
   const shadows=shadowMaterial();
   const coast=makeCoast(scene,shadows);
   const parts=shapes(scene,new T.MeshPhongMaterial({shininess:16,specular:0x242028}),true);
-  const shadow=parts.batch(new T.PlaneGeometry(),18,shadows);
-  const rider=makeRider(parts,shadow),traffic=makeTraffic(parts,shadow),coin=makeCoins(parts);
+  const shadow=parts.batch(new T.PlaneGeometry(),26,shadows);
+  const cyclists=makeCyclists(parts,shadow);
+  const rider=makeRider(parts,shadow,scene,map),traffic=makeTraffic(parts,shadow),coin=makeCoins(parts);
   let w=0,h=0,quality=1,frames=0,windowStart=0;
   const phase={};
   function resize(){
@@ -45,7 +50,7 @@ export function makeScene(canvas){
   }
   const observer=new ResizeObserver(resize);
   observer.observe(canvas);
-  function draw(state,previous=state,alpha=1,now=0,character="nima"){
+  function draw(state,previous=state,alpha=1,now=0,character="nima",bike){
     if(!w||!h)resize();
     if(!w||!h)return;
     // Adjust fill rate gradually. Never change the clock used to validate rewards.
@@ -64,19 +69,20 @@ export function makeScene(canvas){
     phase.turn=mix(previous.lane-previous.x,state.lane-state.x,alpha);
     const slide=mix(previous.slide,state.slide,alpha);
     phase.crouch=state.slide===24?alpha/3:Math.max(0,Math.min(1,(25-slide)/3,slide/4));
-    const back=Math.max(5.85,3.55/camera.aspect);
-    camera.position.set(phase.x*1.72,back*.499+.11*phase.y,back);
+    const back=Math.max(4.54,2.77/camera.aspect);
+    camera.position.set(phase.x*2.39+(character==="sina"?-.51:.51)*(1-Math.abs(phase.x)),back*.488+.24*phase.y,back);
     camera.rotation.x=-.236;
     coast(phase.distance,back);
     parts.reset();
     const tick=state.tick-1+alpha;
+    cyclists(phase.distance,tick);
     for(const o of state.objects){
       const z=phase.distance-o.z;
       if(z>3||z< -82||o.taken)continue;
       if(o.type==="coin")coin(3*o.lane,z,tick*.112+o.z);
       else {traffic(o,z,tick);parts.frame(0,0,0);}
     }
-    rider(state,phase,character);
+    rider.draw(state,phase,character,bike);
     parts.flush();
     renderer.render(scene,camera);
   }
@@ -88,6 +94,7 @@ export function makeScene(canvas){
     resize();
   },dispose(){
     observer.disconnect();
+    rider.dispose();
     const resources=new Set();
     scene.traverse(obj=>{
       if(!obj.isMesh)return;
