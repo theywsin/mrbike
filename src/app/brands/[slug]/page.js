@@ -1,3 +1,4 @@
+import { routeSlug } from "@/server/route-slug";
 import { cache } from "react";
 import { notFound } from "next/navigation";
 import { brandBySlug } from "@/server/catalog";
@@ -8,7 +9,7 @@ export const dynamic = "force-dynamic";
 const getBrand = cache(brandBySlug);
 
 export async function generateMetadata({ params }) {
-  const brand = await getBrand((await params).slug);
+  const brand = await getBrand(routeSlug((await params).slug));
   if (!brand) return {};
   const title = brand.seo_title || brand.name;
   const description = brand.seo_description || brand.description;
@@ -18,7 +19,7 @@ export async function generateMetadata({ params }) {
 }
 
 export default async function BrandPage({ params, searchParams }) {
-  const brand = await getBrand((await params).slug);
+  const brand = await getBrand(routeSlug((await params).slug));
   if (!brand) notFound();
   return <CatalogView routeBrand={brand} searchParams={searchParams} />;
 }

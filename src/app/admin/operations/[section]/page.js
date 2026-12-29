@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { requireAdmin } from "@/server/admin/access";
 import { operations, operationRows } from "@/server/admin/dashboard";
 import { orderDate } from "@/components/order-format";
-import { asciiDigits } from "@/components/phone";
+import { asciiDigits, localPhone } from "@/components/phone";
 
 const numbers = new Intl.NumberFormat("fa-IR");
 const paymentStatus = { pending: "در انتظار", paid: "پرداخت شده", failed: "ناموفق", review: "نیازمند بررسی", refunded: "بازپرداخت شده" };
@@ -15,7 +15,7 @@ function cells(section, row) {
       <Link key="product" href={`/admin/catalog/${row.target}`}>{row.title}</Link>, <bdi key="sku">{row.sku}</bdi>,
       numbers.format(row.on_hand), numbers.format(row.reserved), numbers.format(row.available),
     ];
-    case "customers": return [row.name, <bdi dir="ltr" key="phone">{row.phone}</bdi>, numbers.format(row.orders), orderDate(row.joined)];
+    case "customers": return [row.name, <bdi dir="ltr" key="phone">{localPhone(row.phone)}</bdi>, numbers.format(row.orders), orderDate(row.joined)];
     case "payments": return [
       <Link key="order" href={`/admin/orders/${row.target}`}>{row.provider}</Link>, <Price key="amount" rial={row.amount_irr} />,
       paymentStatus[row.status], <bdi key="reference">{row.reference || "—"}</bdi>, orderDate(row.created_at),

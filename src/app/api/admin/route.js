@@ -4,7 +4,7 @@ import { saveCampaign } from "@/server/admin/campaigns";
 import { saveCoupon } from "@/server/admin/coupons";
 import { readSmallJson } from "@/server/auth/http";
 import { adminMutation } from "@/server/admin/access";
-import { saveProduct, saveTaxonomy, saveVariant } from "@/server/admin/catalog";
+import { saveGallery, saveProduct, saveTaxonomy, saveVariant } from "@/server/admin/catalog";
 import { changeOrder } from "@/server/admin/orders";
 import { moderateFeedback } from "@/server/feedback";
 import { invalid } from "@/server/admin/fields";
@@ -15,17 +15,17 @@ import { bulkVariants, generateVariations, publishProducts } from "@/server/admi
 
 import { saveOperations } from "@/server/admin/operations";
 
-import { dispatchSmsJob, enqueueMarketing, enqueueReminder, saveSmsSettings, recordSmsDelivery } from "@/server/admin/sms";
+import { updateSmsLead, dispatchSmsJob, enqueueMarketing, enqueueReminder, saveSmsSettings, recordSmsDelivery } from "@/server/admin/sms";
 
 import { saveRideSettings, saveRideRecord } from "@/server/admin/ride";
 
 const operations = new Map([
   ["ride_settings", saveRideSettings], ["ride_record", saveRideRecord],
-  ["sms_settings", saveSmsSettings], ["sms_delivery", recordSmsDelivery], ["sms_dispatch", dispatchSmsJob], ["sms_marketing", enqueueMarketing], ["sms_reminder", enqueueReminder],
+  ["sms_lead", updateSmsLead], ["sms_settings", saveSmsSettings], ["sms_delivery", recordSmsDelivery], ["sms_dispatch", dispatchSmsJob], ["sms_marketing", enqueueMarketing], ["sms_reminder", enqueueReminder],
   ["operations", saveOperations],
   ["blog_article", saveBlogArticle], ["store_content", saveStoreContent], ["page_metadata", savePageMetadata],
   ["product_bulk", publishProducts], ["variant_bulk", bulkVariants], ["variant_generate", generateVariations],
-  ["taxonomy", saveTaxonomy], ["product", saveProduct], ["variant", saveVariant], ["order", changeOrder], ["feedback", moderateFeedback], ["coupon", saveCoupon], ["campaign", saveCampaign], ["featured_product", saveFeaturedProduct], ["return_request", reviewReturn],
+  ["gallery", saveGallery], ["taxonomy", saveTaxonomy], ["product", saveProduct], ["variant", saveVariant], ["order", changeOrder], ["feedback", moderateFeedback], ["coupon", saveCoupon], ["campaign", saveCampaign], ["featured_product", saveFeaturedProduct], ["return_request", reviewReturn],
 ]);
 
 export async function POST(request) {

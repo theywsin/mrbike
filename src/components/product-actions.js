@@ -2,6 +2,7 @@
 
 import { useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
+import { Icon } from "./store-icon";
 
 const storageKey = "mrbike-product-lists";
 const empty = '{"favorites":[],"compare":[]}';
@@ -74,11 +75,11 @@ export default function ProductActions({ slug, title }) {
 
   return <div className="product-actions">
     <div className="product-action-buttons">
-      <button type="button" className="button account-secondary" onClick={share}>اشتراک‌گذاری</button>
+      <button type="button" className="button account-secondary" onClick={share}><Icon name="share" size={17} />اشتراک‌گذاری</button>
       <button type="button" className="button account-secondary" aria-pressed={lists.favorites.includes(slug)}
-        onClick={() => toggle("favorites")}>علاقه‌مندی</button>
+        onClick={() => toggle("favorites")}><Icon name="heart" size={17} />علاقه‌مندی</button>
       <button type="button" className="button account-secondary" aria-pressed={lists.compare.includes(slug)}
-        onClick={() => toggle("compare")}>مقایسه</button>
+        onClick={() => toggle("compare")}><Icon name="layers" size={17} />مقایسه</button>
     </div>
     <div className="product-action-buttons">
       {lists.favorites.length > 0 && <Link className="button account-secondary" href={productListHref("favorites", lists.favorites)}>مشاهدهٔ علاقه‌مندی‌ها</Link>}

@@ -107,3 +107,5 @@ body:has(.customer-dashboard) { background: var(--surface); }
   .customer-logout .button { width: 100%; font-size: .92rem; }
   .customer-stat { padding: 1.1rem; }
 }
+
+.session-shield { --art-width: 2.8rem; }

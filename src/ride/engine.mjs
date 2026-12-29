@@ -2,7 +2,7 @@
 export const hz = 30;
 export const defaultRules = {
   startSpeed: 18, maxSpeed: 36, coinCount: 2,
-  prizes: [[5, 20000], [15, 50000], [30, 100000]],
+  prizes: [[5, 20000], [15, 50000], [30, 10000000]],
 };
 export function speedAt(tick, {startSpeed, maxSpeed} = defaultRules) {
   return Math.min(maxSpeed, startSpeed + (maxSpeed - startSpeed) * tick / (80 * hz));

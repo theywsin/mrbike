@@ -1,3 +1,4 @@
+import { RideArt } from "@/components/ride-art";
 import Link from "next/link";
 import { requireCustomer, findCustomerTrackingOrder } from "@/server/customer";
 
@@ -10,7 +11,10 @@ export default async function TrackOrderPage({ searchParams }) {
   const order = code ? await findCustomerTrackingOrder(user.id, code) : null;
   return <>
     <Link className="account-text-button" href="/account/orders">بازگشت به سفارش‌ها</Link>
-    <h1 className="page-title">پیگیری سفارش</h1>
+    <div className="customer-heading tracking-panel">
+      <h1 className="page-title">پیگیری سفارش</h1>
+      <RideArt name="truck" />
+    </div>
     <section className="account-panel tracking-panel">
       <form className="account-form" action="/account/orders/track">
         <label>شمارهٔ سفارش<small>کد ۸ کاراکتری یا شمارهٔ کامل روی رسید را وارد کنید.</small><input name="code" autoCapitalize="none" spellCheck={false} dir="ltr" maxLength={36} defaultValue={code} required /></label>

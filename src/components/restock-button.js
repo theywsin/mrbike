@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 
-export default function RestockButton({ variantId, initialSubscribed }) {
+export default function RestockButton({ slug, variantId, initialSubscribed }) {
   const [subscribed, setSubscribed] = useState(initialSubscribed);
   const [busy, setBusy] = useState(false);
   const [message, show] = useState("");
@@ -29,6 +29,6 @@ export default function RestockButton({ variantId, initialSubscribed }) {
     <button className="button account-secondary" type="button" onClick={change} disabled={busy}>
       {subscribed ? "لغو اطلاع‌رسانی موجودی" : "وقتی موجود شد خبرم کن"}
     </button>
-    {message && <p role="status">{message === "login" ? <Link href="/login">برای ثبت اطلاع‌رسانی وارد حساب شوید.</Link> : message}</p>}
+    {message && <p role="status">{message === "login" ? <Link href={`/login?product=${encodeURIComponent(slug)}&variant=${variantId}`}>برای ثبت اطلاع‌رسانی وارد حساب شوید.</Link> : message}</p>}
   </div>;
 }

@@ -1,4 +1,5 @@
 import { Price } from "@/components/store-price";
+import { RideArt } from "./ride-art";
 import Link from "next/link";
 import { productBySlug } from "@/server/catalog";
 import { Icon, ProductCard } from "./store-ui";
@@ -7,7 +8,7 @@ const text = (value) => value == null ? "—" : typeof value === "object" ? JSON
 
 export default async function ProductList({ searchParams, compare = false }) {
   const { product = [] } = await searchParams;
-  const slugs = [...new Set([product].flat().filter((slug) => slug && slug.length <= 255))].slice(0, compare ? 3 : 30);
+  const slugs = [...new Set([product].flat().filter((slug) => typeof slug === "string" && slug && !slug.includes("\0") && slug.length <= 255))].slice(0, compare ? 3 : 30);
   const items = (await Promise.all(slugs.map(productBySlug))).filter(Boolean);
   const specs = [...new Set(items.flatMap((item) => Object.keys(item.specs)))];
   const rows = compare ? [
@@ -21,7 +22,7 @@ export default async function ProductList({ searchParams, compare = false }) {
   return <div className="store-container page-shell product-list-page">
     <h1 className="page-title">{compare ? "مقایسهٔ محصولات" : "علاقه‌مندی‌ها"}</h1>
     {items.length === 0 && <div className="list-empty">
-      <Icon name={compare ? "layers" : "heart"} size={36} />
+      {compare ? <Icon name="layers" size={36} /> : <RideArt name="magnet" />}
       <h2>{compare ? "کالایی برای مقایسه انتخاب نکرده‌اید" : "هنوز محصولی ذخیره نکرده‌اید"}</h2>
       <p>{compare ? "در صفحهٔ هر محصول، گزینهٔ مقایسه را انتخاب کنید. تا سه کالا را می‌توانید کنار هم ببینید." : "در صفحهٔ محصول، آن را به علاقه‌مندی‌ها اضافه کنید تا اینجا ببینید."}</p>
       <Link className="button button-primary" href="/shop">مشاهدهٔ فروشگاه <Icon name="arrow" size={18} /></Link>

@@ -1,3 +1,4 @@
+import { routeSlug } from "@/server/route-slug";
 import { cache, Suspense } from "react";
 import Loading from "@/components/store-loading";
 import { notFound, permanentRedirect } from "next/navigation";
@@ -9,7 +10,8 @@ export const dynamic = "force-dynamic";
 
 const findCategory = cache(async (slug) => {
   const items = await categories();
-  return items.find((item) => item.slug === slug || encodeURIComponent(item.slug) === slug);
+  const decoded = routeSlug(slug);
+  return items.find((item) => item.slug === decoded);
 });
 const categoryPath = (slug) => `/shop/${encodeURIComponent(slug)}`;
 
@@ -28,7 +30,8 @@ export default async function CategoryPage({ params, searchParams }) {
   const { category } = await params;
   const item = await findCategory(category);
   if (!item) {
-    const old = await legacyProduct(`/shop/${category}`, `/shop/${encodeURIComponent(category)}`);
+    const decoded = routeSlug(category);
+    const old = await legacyProduct(`/shop/${decoded}`, categoryPath(decoded));
     if (old) permanentRedirect(`/product/${encodeURIComponent(old)}`);
     notFound();
   }

@@ -79,6 +79,13 @@ export async function dispatchSms(pool, id = null, transport = fetch) {
   `, [job.user_id]);
   let permitted = Boolean(user?.phone === job.phone && (job.kind !== "reminder" || user.reminders)
     && (job.kind !== "marketing" || user.marketing));
+  if (job.kind === "marketing" && job.event_key?.startsWith("newsletter:")) {
+    const { rowCount } = await pool.query(
+      "SELECT 1 FROM commerce.newsletter_recipients WHERE phone=$1 AND id::text=split_part($2, ':', 3)",
+      [job.phone, job.event_key],
+    );
+    permitted = rowCount === 1;
+  }
   if (permitted && job.kind === "reminder") {
     const { rowCount } = await pool.query(`
       SELECT 1 FROM commerce.carts c WHERE c.user_id=$1

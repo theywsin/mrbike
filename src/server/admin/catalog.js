@@ -1,4 +1,5 @@
 import "server-only";
+import { normalizedSearchSql, normalizeSearchText } from "@/server/search-normalization.mjs";
 import { randomUUID } from "node:crypto";
 import { getDatabase } from "@/server/db";
 import { CommerceError } from "@/server/commerce/cart";
@@ -22,11 +23,11 @@ export async function productList(q, page) {
   const { rows } = await getDatabase().query(`
     SELECT p.id, p.title, p.slug, p.active, c.name AS category
     FROM commerce.products p JOIN commerce.categories c ON c.id = p.category_id
-    WHERE strpos(lower(p.title || ' ' || p.slug), lower($1)) > 0 OR EXISTS (
-      SELECT 1 FROM commerce.variants v WHERE v.product_id = p.id AND strpos(lower(v.sku), lower($1)) > 0
+    WHERE strpos(${normalizedSearchSql("p.title || ' ' || p.slug")}, $1) > 0 OR EXISTS (
+      SELECT 1 FROM commerce.variants v WHERE v.product_id = p.id AND strpos(${normalizedSearchSql("v.sku")}, $1) > 0
     )
     ORDER BY p.created_at DESC, p.id LIMIT 26 OFFSET $2
-  `, [q, (page - 1) * 25]);
+  `, [normalizeSearchText(q), (page - 1) * 25]);
   return { rows: rows.slice(0, 25), more: rows.length > 25 };
 }
 
@@ -87,6 +88,14 @@ async function saveCategory(client, actor, input, [name, categorySlug]) {
   return { id: row.id };
 }
 
+async function taxonomyImage(client, input, id) {
+  if (!input.initial_image_key) return;
+  if (!await hasMedia(input.initial_image_key)) invalid();
+  const table = taxonomyTables[input.kind];
+  await client.query(`UPDATE commerce.${table} SET image_key=$2,image_alt=$3 WHERE id=$1`,
+    [id, input.initial_image_key, text(input.initial_image_alt, 240, true)]);
+}
+
 export function saveTaxonomy(actor, input) {
   const table = Object.hasOwn(taxonomyTables, input.kind) && taxonomyTables[input.kind];
   if (!table) invalid();
@@ -101,7 +110,11 @@ export function saveTaxonomy(actor, input) {
       return { id };
     }
     const values = [text(input.name, 120), slug(input.slug)];
-    if (input.kind === "category") return saveCategory(client, actor, input, values);
+    if (input.kind === "category") {
+      const row = await saveCategory(client, actor, input, values);
+      await taxonomyImage(client, input, row.id);
+      return row;
+    }
     const fields = [...values, input.description === undefined ? null : text(input.description, 1200, true),
       input.position === undefined ? null : integer(input.position, 99999n),
       input.seo_title === undefined ? null : text(input.seo_title, 70, true),
@@ -113,6 +126,7 @@ export function saveTaxonomy(actor, input) {
       await client.query(`INSERT INTO commerce.brands (name,slug,description,position,seo_title,seo_description)
         VALUES ($1,$2,coalesce($3,\x27\x27),coalesce($4,0),coalesce($5,\x27\x27),coalesce($6,\x27\x27)) RETURNING id`, fields);
     if (!row) missing();
+    await taxonomyImage(client, input, row.id);
     await audit(client, actor, input.kind, row.id, "save", { name: values[0], slug: values[1] });
     return { id: row.id };
   });
@@ -156,6 +170,7 @@ export function saveProduct(actor, input) {
       await client.query("INSERT INTO commerce.product_media(product_id,position,storage_key,alt_text) VALUES ($1,0,$2,$3)",
         [product.id, input.initial_image_key, text(input.initial_image_alt, 240, true)]);
     }
+    if (!input.id && input.gallery?.length) await appendImages(client, product.id, input.gallery);
     if (!input.id && input.variants !== undefined) {
       if (!Array.isArray(input.variants) || input.variants.length < 1 || input.variants.length > 25 ||
           !["simple", "variable"].includes(input.product_kind) || (input.product_kind === "simple" && input.variants.length !== 1)) invalid();
@@ -237,4 +252,30 @@ async function writeVariant(client, actor, input) {
       before, after: { price_irr: price, compare_at_irr: compare, active: values[4], on_hand: stock },
     });
     return { id };
+}
+
+async function appendImages(client, id, images) {
+  if (!Array.isArray(images) || !images.length || images.length > 100) invalid();
+  const { rows } = await client.query(`
+    SELECT n AS position FROM generate_series(0,99) n
+    WHERE NOT EXISTS (SELECT 1 FROM commerce.product_media WHERE product_id=$1 AND position=n)
+    ORDER BY (n <= coalesce((SELECT max(position) FROM commerce.product_media WHERE product_id=$1),-1)), n
+    LIMIT $2`, [id, images.length]);
+  if (rows.length < images.length) throw new CommerceError("IMAGE_GALLERY_FULL", 400);
+  for (const [i, image] of images.entries()) {
+    if (!await hasMedia(image?.key)) invalid();
+    await client.query("INSERT INTO commerce.product_media(product_id,position,storage_key,alt_text) VALUES ($1,$2,$3,$4)",
+      [id, rows[i].position, image.key, text(image.alt ?? "", 240, true)]);
+  }
+}
+
+export function saveGallery(actor, input) {
+  const id = uuid(input.product);
+  return inTransaction(getDatabase(), async (client) => {
+    const product = await client.query("SELECT id FROM commerce.products WHERE id=$1 FOR UPDATE", [id]);
+    if (!product.rowCount) missing();
+    await appendImages(client, id, input.gallery);
+    await audit(client, actor, "product", id, "media_upload", { count: input.gallery.length });
+    return { id };
+  });
 }

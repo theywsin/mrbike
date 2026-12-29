@@ -1,0 +1,70 @@
+.detour {
+  margin-block: clamp(1rem, 4vw, 4rem);
+  display: grid;
+  align-items: center;
+  grid-template-columns: minmax(0, 1fr);
+  border-radius: 1.5rem;
+  background: radial-gradient(ellipse at 50% 22%, #37415c, transparent 40%), #111522;
+  color: #fff;
+}
+.detour-copy { padding: .5rem clamp(1rem, 4vw, 4rem) 1.25rem; text-align: center; }
+.detour-copy h1 { font-size: clamp(1.75rem, 4vw, 3.2rem); font-weight: 900; line-height: 1.45; }
+.detour-copy h1 + p { margin: .45rem auto 1.25rem; max-width: 39ch; color: #cdd3e1; line-height: 1.95; text-wrap: pretty; }
+.detour-label { display: inline-flex; align-items: center; gap: .55rem; font-weight: 800; font-size: .88rem; color: #ffcd70; }
+.detour-label::before {
+  content: ""; width: 2rem; height: .6rem; transform: skew(-25deg);
+  background: repeating-linear-gradient(90deg,currentColor 0 5px, transparent 5px 9px);
+}
+.detour .quick-search { padding: .28rem; color: var(--ink); text-align: start; border-color: #ffffff52; }
+.detour .quick-search input { font-size: 1rem; border: 0; }
+.detour nav { display: flex; align-items: center; flex-wrap: wrap; gap: .25rem 1.4rem; justify-content: center; }
+.detour nav a { display: inline-flex; align-items: center; gap: .45rem; min-height: 2.8rem; font-weight: 750; font-size: .88rem; }
+.detour nav a:hover { color: #ffcd70; }
+.detour-scene {
+  position: relative; isolation: isolate; container-type: inline-size; overflow: hidden;
+  width: 100%; max-width: 41rem; justify-self: center; aspect-ratio: 1.54;
+  border-radius: inherit; --art-shadow: 0 .45rem .28rem #06071bb3;
+}
+.detour-number {
+  display: flex; justify-content: center; align-items: center;
+  font: 1000 36cqw/.94 Arial, sans-serif; position: absolute; inset: 6% 0 auto;
+}
+.detour-number > span:not(.ride-art) {
+  color: white; transform: skewX(-8deg) scaleX(1.1);
+  text-shadow: 0 .45cqw #dddfea, 0 1.15cqw #a1aabc, 0 1.65cqw #7b8399, 0 2.1cqw #404556, 0 3cqw 2cqw #0009;
+}
+.detour-number .ride-art {
+  --art-width: 26%; --art-shadow: 0 0 2.3cqw #ffad24a6; margin-inline: 2%; transform: rotate(9deg);
+}
+.detour-road {
+  position: absolute; inset: 52% 0 0;
+  background: radial-gradient(ellipse at 68% 32%,#ffb74e42,transparent 23%),
+              radial-gradient(ellipse at 32% 30%,#698aff55,transparent 36%),
+              linear-gradient(#484e68,#222633 56%,transparent);
+  mask-image: radial-gradient(ellipse 50% 90% at center top, black 52%, transparent 100%);
+}
+.detour-road::before {
+  content: ""; position: absolute; inset: 0; transform-origin: center top; transform: perspective(20cqw) rotateX(54deg);
+  background: linear-gradient(90deg, transparent 26%, #ffbc58 26% 27%, transparent 27% 73%, #ffbc58 73% 74%, transparent 74%),
+    repeating-linear-gradient(#fff9 0 3cqw, transparent 3cqw 6cqw) center / 1.5% 100% no-repeat;
+}
+.detour-scene > .ride-art { position: absolute; }
+.detour-car { --art-width: 39%; left: 10%; bottom: 18%; }
+.detour-barrier { --art-width: 23%; right: 23%; bottom: 11%; }
+.detour-far { --art-width: 7%; right: 15%; bottom: 20%; }
+.detour-near { --art-width: 10%; right: 42%; bottom: 6%; }
+@media (min-width: 52rem) {
+  .detour {
+    grid-template-columns: 1fr 1.08fr; min-height: min(60vh, 36rem); padding-block: 2rem;
+    background: radial-gradient(ellipse at 25% 52%, #414b68, transparent 48%), #111522;
+  }
+  .detour-scene { grid-column: 2; grid-row: 1; }
+  .detour-copy { text-align: start; padding-block: 1.5rem; padding-inline-end: 1rem; }
+  .detour-copy h1 + p { margin-inline: 0; }
+  .detour nav { justify-content: flex-start; }
+}
+@media (max-width: 30rem) {
+  .detour .quick-search button { font-size: 0; width: 3rem; padding: 0; gap: 0; }
+  .detour nav { column-gap: .85rem; }
+  .detour nav a { font-size: .8rem; gap: .3rem; }
+}

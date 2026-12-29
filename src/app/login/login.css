@@ -1,0 +1,59 @@
+body:has(.login-page) { background: var(--surface); }
+.login-page {
+  display: grid; place-items: center; min-height: 76svh;
+  padding-block: clamp(1.5rem,5vw,5rem);
+}
+.login-shell {
+  width: min(100%, 62rem); min-width: 0; display: grid;
+  grid-template-columns: repeat(2, minmax(0,1fr)); background: var(--panel);
+  border: 1px solid var(--border); border-radius: 1.5rem; overflow: hidden;
+  box-shadow: 0 16px 48px #1018280d;
+}
+.login-fields { min-width: 0; padding: clamp(1.25rem,4vw,3.5rem); align-self: center; }
+.login-back, .login-step { display: flex; align-items: center; gap: .55rem; font-size: .88rem; font-weight: 700; }
+.login-back { color: var(--muted); min-height: 2.75rem; width: fit-content; margin-bottom: 1.5rem; }
+.login-back:hover, .login-step { color: var(--accent); }
+.login-back span { font-size: 1.3rem; }
+.login-step::before { content: ""; height: 3px; width: 1.65rem; background: currentColor; }
+.login-fields .account-form { grid-template-columns: minmax(0,1fr); gap: 1.1rem; }
+.login-fields h1 { font-weight: 900; font-size: clamp(1.45rem,2.4vw,2rem); margin-block: .5rem; }
+.login-hint, .login-fields small { color: var(--muted); font-size: .93rem; line-height: 1.9; }
+.login-hint bdi { color: var(--ink); font-weight: 800; }
+.login-fields label { font-size: .93rem; min-width: 0; }
+.login-fields input[type=tel] { height: 3.4rem; border-radius: .8rem; font-size: 1.12rem; letter-spacing: .09em; padding-inline: 1rem; }
+.login-fields input { font-size: 1rem; scroll-margin-block: 6rem; }
+.login-fields input[aria-invalid=true], .login-fields .otp-slots:has([aria-invalid=true]) .otp-digits span { border-color: var(--accent); }
+.login-fields .button { width: 100%; min-height: 3.25rem; }
+.login-fields .account-actions { margin: 0; justify-content: space-between; gap: .5rem; }
+.login-fields .account-text-button { font-size: .86rem; }
+.login-fields .account-text-button:disabled { color: var(--muted); opacity: 1; }
+.login-art {
+  display: flex; flex-direction: column; justify-content: center; align-items: center;
+  background: radial-gradient(ellipse at 45% 60%,#4a515b,#171c23 65%,#0e1116);
+  color: white; padding: 2rem 1rem; gap: 2rem; min-height: 31rem;
+}
+.login-art strong { font-weight: 900; font-size: clamp(1.45rem,2.6vw,2.25rem); }
+.login-art span { color: #ff7468; }
+.login-art img { width: 100%; height: auto; max-height: 21rem; object-fit: contain; filter: drop-shadow(0 1rem .7rem #0005); }
+@media (max-width: 47.99rem) {
+  .login-page { padding-block: 1rem 5rem; min-height: 0; }
+  .login-shell { grid-template-columns: minmax(0,1fr); max-width: 28rem; border-radius: 1.15rem; }
+  .login-art { grid-row: 1; flex-direction: row; justify-content: space-between; padding: .6rem 1rem; gap: .25rem; min-height: 0; }
+  .login-art img { width: 48%; height: 6.25rem; }
+  .login-art strong { font-size: 1.3rem; }
+  .login-art span { display: block; }
+  .login-fields { padding: .65rem 1rem 1.35rem; }
+  .login-back { margin-bottom: .6rem; }
+  .login-fields .account-form { gap: .85rem; }
+  .login-fields .account-text-button { font-size: .8rem; }
+  .login-fields .otp-digits { gap: .25rem; }
+  .login-fields:has(input[name=code]) + .login-art { display: none; }
+}
+@media (max-height: 35rem) and (max-width: 47.99rem) {
+  .login-art { display: none; }
+}
+@media (max-width:47.99rem) {
+  .login-art { background:linear-gradient(110deg,#0d162e,#101827); }
+  .login-art img { display:none; }
+  .login-art .mobile-bike { width:min(46%,8.6rem); aspect-ratio:1; background:url(/ride/bikes-transparent.png) 0 0/400% 200% no-repeat; }
+}

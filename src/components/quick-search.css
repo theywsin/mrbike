@@ -1,0 +1,11 @@
+.quick-search { position: relative; z-index: 1; margin-block-end: 1rem; padding: .65rem; border: 1px solid var(--border); border-radius: .85rem; background: var(--panel); }
+.quick-search form { display: flex; gap: .55rem; }
+.quick-search input { flex: 1; min-width: 0; border: 1px solid var(--field-border); border-radius: .55rem; padding: .55rem .65rem; }
+.quick-search button { gap: .35rem; }
+.quick-search ul { position: absolute; max-height: min(45dvh,22rem); overflow-y: auto; inset: 100% 0 auto; border: 1px solid var(--border); border-radius: .65rem; background: var(--panel); box-shadow: 0 10px 24px #0002; }
+.quick-search li a { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; overflow-wrap: anywhere; gap: .45rem; padding: .7rem; }
+.quick-search li a:hover { background: var(--surface); }
+.quick-search small { color: var(--muted); }
+.quick-search li a:focus-visible { outline-offset: -3px; background: var(--surface); }
+.quick-search li + li { border-top: 1px solid var(--border); }
+.quick-search li small { font-size: .84rem; }

@@ -38,7 +38,7 @@ export default function VariantSelector({ variants, selected, onSelect }) {
         }
         return <label key={JSON.stringify(value)}>
           <input type="radio" name={"variation-" + index} checked={selected.attributes[key] === value} onChange={choose} />
-          <span>{String(value)}{matches.every(({ stock }) => stock <= 0) && <small>ناموجود</small>}</span>
+          <span>{String(value)}{matches.every(({ stock }) => stock <= 0) && <small>{matches.every(({preorder}) => preorder) ? "پیش‌فروش" : "ناموجود"}</small>}</span>
         </label>;
       })}</div>
     </fieldset>;

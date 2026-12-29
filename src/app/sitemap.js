@@ -12,7 +12,7 @@ export default async function sitemap() {
     db.query("SELECT slug FROM commerce.blog_articles WHERE published_at <= now() ORDER BY slug"),
   ]);
   return [
-    ...["/", "/shop", "/guide", "/blog"].map((path) => ({ url: origin + path })),
+    ...["/", "/shop", "/guide", "/about", "/contact", "/blog", "/ride"].map((path) => ({ url: origin + path })),
     ...categories.map(({ slug }) => ({ url: origin + "/shop/" + encodeURIComponent(slug) })),
     ...brands.map(({ slug }) => ({ url: origin + "/brands/" + encodeURIComponent(slug) })),
     ...articles.map(({ slug }) => ({ url: origin + "/blog/" + encodeURIComponent(slug) })),

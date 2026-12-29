@@ -4,7 +4,7 @@ import { getDatabase } from "@/server/db";
 import Ride from "./ride";
 import "./ride.css";
 
-export const metadata = { title:"رکاب ساحلی | بابلسر تا دریاکنار" };
+export const metadata = { title:{absolute:"مستر بایک | بابل تا دریاکنار"} };
 
 export default async function RidePage() {
   const user = await customerFromHeaders(await headers());

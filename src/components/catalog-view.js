@@ -1,3 +1,4 @@
+import { RideArt } from "./ride-art";
 import Link from "next/link";
 import { brands, categories, searchCatalog, catalogCorrection, catalogVariantOptions, categoryFacetOptions } from "@/server/catalog";
 import { Icon, PreviewNotice, ProductArt, ProductCard } from "./store-ui";
@@ -37,6 +38,7 @@ export async function CatalogView({ routeCategory, routeBrand, searchParams, sea
   const [results, brandOptions, options, categoryFacets] = await Promise.all([
     searchCatalog(input), brands(), catalogVariantOptions(), categoryFacetOptions(category, keys),
   ]);
+  const matchVariant = Boolean(q || size || color || discounted || minPrice || maxPrice || Object.keys(attributes).length);
   const correction = invalidRange ? null : await catalogCorrection(input, results);
   const pageLink = (target, omit, query = q) => {
     const params = new URLSearchParams();
@@ -80,10 +82,10 @@ export async function CatalogView({ routeCategory, routeBrand, searchParams, sea
         {categoryOptions.filter(({ parent_slug }) => parent_slug === routeCategory.slug).map(({ slug, name }) =>
           <Link key={slug} href={`/shop/${encodeURIComponent(slug)}`}>{name}</Link>)}
       </nav>}
-      <form className="catalog-filters catalog-tools" id="catalog-filters" action={path} method="get">
+      <form key={pageLink(1)} className="catalog-filters catalog-tools" id="catalog-filters" action={path} method="get">
         <label className="search-field"><span>جست‌وجو</span><span className="search-input-wrap">
           <Icon name="search" />
-          <input type={searchPage ? "search" : "text"} name="q" enterKeyHint="search" dir="auto" maxLength={100} defaultValue={q} placeholder="نام، مدل یا کد کالا" />
+          <input type={searchPage ? "search" : "text"} name="q" enterKeyHint="search" dir={q ? "auto" : "rtl"} maxLength={100} defaultValue={q} placeholder="نام، مدل یا کد کالا" />
         </span></label>
         <details className="catalog-options" open={Boolean(invalidRange)}>
           <summary><Icon name="filters" size={19} />فیلتر و ترتیب <Icon name="chevron" size={16} /></summary>
@@ -140,9 +142,9 @@ export async function CatalogView({ routeCategory, routeBrand, searchParams, sea
       </div>
       {correction && <p className="search-correction">منظورتان <Link href={pageLink(1, null, correction)}><bdi>{correction}</bdi></Link> بود؟</p>}
       {results.products.length > 0 ? <div className="product-grid">
-        {results.products.map((product) => <ProductCard key={product.slug} product={product} />)}
+        {results.products.map((product) => <ProductCard key={product.slug + ":" + product.variant_id} product={product} matchVariant={matchVariant} />)}
       </div> : <div className="empty-message">{page > results.pages ? <><p>این صفحه محصولی ندارد.</p><Link href={pageLink(1)}>بازگشت به صفحهٔ اول نتایج</Link></> : searchPage ? <div className="search-empty">
-        <Icon name="search" size={38} /><h2>محصولی پیدا نشد</h2>
+        <RideArt name="turn" /><h2>محصولی پیدا نشد</h2>
         <p>نام کوتاه‌تر یا کد کالا را امتحان کن، یا فیلترها را بردار.</p>
         <Link className="button account-secondary" href="/search">نمایش همهٔ محصولات</Link>
       </div> : "محصولی با این فیلترها پیدا نشد."}</div>}

@@ -1,3 +1,4 @@
+import AdminImages from "@/components/admin-images";
 import Image from "next/image";
 import { requireAdmin } from "@/server/admin/access";
 import { taxonomy } from "@/server/admin/catalog";
@@ -51,7 +52,7 @@ export default async function TaxonomyPage() {
         <section key={kind} className="account-panel">
           <h2>{label}</h2>
           {rows.map((item) => <details className="admin-details" key={item.id}>
-            <summary>{item.name}{item.parent_id && <> · والد: {names.get(item.parent_id)}</>}</summary>
+            <summary>{item.image_key && <Image src={"/api/media/" + item.image_key} alt="" width={56} height={42} unoptimized style={{display:"inline-block",objectFit:"contain",marginInlineEnd:10}} />}{item.name}{item.parent_id && <> · والد: {names.get(item.parent_id)}</>}</summary>
             <AdminForm entity="taxonomy" fixed={{ kind, id: item.id }}>
               <Fields item={item} categories={kind === "category" ? categories : undefined} />
             </AdminForm>
@@ -76,6 +77,7 @@ export default async function TaxonomyPage() {
             </>}
           </details>)}
           <AdminForm entity="taxonomy" fixed={{ kind }} label={`افزودن ${label}`}>
+            <AdminImages label={kind === "brand" ? "لوگوی برند" : "تصویر دسته‌بندی"} />
             <Fields categories={kind === "category" ? categories : undefined} />
           </AdminForm>
         </section>)}

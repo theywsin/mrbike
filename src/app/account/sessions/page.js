@@ -1,5 +1,6 @@
 import { getDatabase } from "@/server/db";
 import { requireCustomer } from "@/server/customer";
+import { RideArt } from "@/components/ride-art";
 import RevokeSession from "./revoke-session";
 
 const date = new Intl.DateTimeFormat("fa-IR-u-ca-persian", {
@@ -24,7 +25,10 @@ export default async function SessionsPage() {
     ORDER BY (id=$2) DESC, "createdAt" DESC, id
   `, [customer.id, customer.sessionId]);
   return <>
-    <h1 className="page-title">نشست‌های فعال</h1>
+    <div className="customer-heading">
+      <h1 className="page-title">نشست‌های فعال</h1>
+      <RideArt name="shield" className="session-shield" />
+    </div>
     <ul className="account-list">
       {rows.map((entry) => <li className="account-panel order-row" key={entry.id}>
         <div>

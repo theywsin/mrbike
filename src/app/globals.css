@@ -35,7 +35,7 @@ button, summary { cursor: pointer; }
 .store-logo { display: block; width: clamp(8rem, 17vw, 11rem); }
 .store-logo img { width: 100%; height: auto; }
 .desktop-nav { display: none; }
-.desktop-nav a:hover, .footer-inner nav a:hover, .breadcrumbs a:hover { color: var(--accent); }
+.desktop-nav a:hover, .breadcrumbs a:hover { color: var(--accent); }
 .header-actions { display: flex; align-items: center; gap: .4rem; }
 .icon-button { display: grid; width: 2.75rem; height: 2.75rem; place-items: center; border: 1px solid var(--border); border-radius: .65rem; background: white; }
 .icon-button:hover { color: var(--accent); }
@@ -93,12 +93,6 @@ button, summary { cursor: pointer; }
 .empty-message a { color: var(--accent); }
 .guide-band { margin-block-start: 2.75rem; background: #171717; color: white; border-radius: 1rem; padding: 1.5rem; display: flex; gap: 1.25rem; flex-wrap: wrap; justify-content: space-between; align-items: center; border-inline-start: .35rem solid var(--accent); }
 .guide-band p { margin-block-start: .5rem; line-height: 1.75; color: #e0e0df; }
-.store-footer { padding-block: 2rem; background: #111; color: white; }
-.footer-inner { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 1rem 2rem; }
-.footer-logo { background: white; border-radius: .5rem; }
-.footer-inner p { margin-block-start: .65rem; color: #ddd; }
-.footer-inner nav { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem 1rem; }
-.footer-inner nav a { padding-block: .65rem; }
 .page-shell { min-height: 60vh; padding-block: 1.5rem 3.5rem; }
 .breadcrumbs { margin-block-end: 1.25rem; display: flex; flex-wrap: wrap; gap: .45rem; align-items: center; color: var(--muted); font-size: .8rem; }
 .page-title { font-size: clamp(1.7rem, 4vw, 2.8rem); line-height: 1.45; font-weight: 900; margin-block-end: 1rem; }

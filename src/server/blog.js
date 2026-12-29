@@ -1,4 +1,5 @@
 import "server-only";
+import { normalizedSearchSql, normalizeSearchText } from "@/server/search-normalization.mjs";
 import { getDatabase } from "@/server/db";
 import { audit } from "@/server/admin/access";
 import { bool, invalid, missing, slug, text, uuid } from "@/server/admin/fields";
@@ -10,9 +11,9 @@ export async function listArticles({ q = "", category = "", page = 1, admin = fa
     SELECT id,slug,title,summary,category,image_key,image_alt,published_at
     FROM commerce.blog_articles
     WHERE ($1 OR published_at <= now()) AND ($2='' OR category=$2)
-      AND strpos(lower(concat_ws(' ', title, summary, body)), lower($3)) > 0
+      AND strpos(${normalizedSearchSql("concat_ws(' ', title, summary, body)")}, $3) > 0
     ORDER BY published_at DESC NULLS LAST, updated_at DESC, id LIMIT 13 OFFSET $4
-  `, [admin, category, q, (page - 1) * 12]);
+  `, [admin, category, normalizeSearchText(q), (page - 1) * 12]);
   return { articles: rows.slice(0, 12), more: rows.length > 12 };
 }
 

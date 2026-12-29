@@ -106,7 +106,8 @@ export async function customerDashboard(userId) {
       (SELECT count(*) FROM commerce.orders WHERE user_id = $1) AS orders,
       (SELECT count(*) FROM commerce.orders WHERE user_id = $1 AND status = 'pending') AS pending,
       (SELECT count(*) FROM commerce.orders WHERE user_id = $1 AND status = 'paid') AS paid,
-      (SELECT count(*) FROM commerce.addresses WHERE user_id = $1) AS addresses
+      (SELECT count(*) FROM commerce.addresses WHERE user_id = $1) AS addresses,
+      coalesce((SELECT best FROM commerce.riders WHERE user_id = $1), 0) AS best
   `, [userId]);
   const { orders } = await customerOrders(userId, 1);
   return { summary, orders: orders.slice(0, 4) };

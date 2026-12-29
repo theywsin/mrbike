@@ -19,7 +19,7 @@ function Field({ name, label, value, digits, ...props }) {
 function Settings({ settings: {id, revision, rules} }) {
   return <section className="manager-card race-settings">
     <div className="manager-heading">
-      <h2>تنظیمات رکاب ساحلی</h2>
+      <h2>تنظیمات مستر بایک</h2>
       <a href="#records">مشاهدهٔ رکوردها ↓</a>
     </div>
     <p>تغییرات از دور بعد اعمال می‌شوند. مبلغ و اعتبار کدهای قبلی تغییر نمی‌کند.</p>
@@ -41,10 +41,10 @@ function Settings({ settings: {id, revision, rules} }) {
         </fieldset>
         <fieldset>
           <legend>سطح‌های تخفیف</legend>
-          <p>سکه و مبلغ هر سطح را بیشتر از سطح قبلی وارد کنید. سقف هر سطح ۵۰۰ سکه و ۵۰۰٬۰۰۰ تومان است.</p>
+          <p>سکه و مبلغ هر سطح را بیشتر از سطح قبلی وارد کنید. سقف هر سطح ۵۰۰ سکه و ۱۰٬۰۰۰٬۰۰۰ تومان است.</p>
           {rules.prizes.map(([min, amount], i) => <div key={i} className="race-pair">
             <Field name={"threshold"+i} label="حداقل سکه" aria-label={"حداقل سکه سطح "+number(i+1)} value={min} digits={3} />
-            <Field name={"amount"+i} label="مبلغ (تومان)" aria-label={"مبلغ به تومان سطح "+number(i+1)} value={amount} digits={6} />
+            <Field name={"amount"+i} label="مبلغ (تومان)" aria-label={"مبلغ به تومان سطح "+number(i+1)} value={amount} digits={8} />
           </div>)}
         </fieldset>
       </div>

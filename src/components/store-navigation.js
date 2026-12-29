@@ -15,7 +15,7 @@ const links = [
   ["/guide", "راهنمای خرید"],
 ];
 
-export default function StoreNavigation() {
+export default function StoreNavigation({ showCategories }) {
   const pathname = usePathname();
   const cartQuantity = useCartQuantity(pathname);
   const cartLabel = cartQuantity ? `سبد خرید، ${cartQuantity} کالا` : "سبد خرید";
@@ -44,8 +44,8 @@ export default function StoreNavigation() {
     desktop.addEventListener("change", closeOnDesktop);
     return () => { controller.abort(); desktop.removeEventListener("change", closeOnDesktop); };
   }, []);
-  const navLinks = (desktop = false) => links.filter(([href]) => !desktop || !roots.length || href !== "/#categories").map(([href, label]) => {
-    const active = pathname === href || (href === "/shop" && /^\/(shop|product)\//.test(pathname));
+  const navLinks = (desktop = false) => links.filter(([href]) => href !== "/#categories" || (showCategories && (!desktop || !roots.length))).map(([href, label]) => {
+    const active = pathname === href || (href === "/shop" && /^\/(shop|product|brands)\//.test(pathname)) || (href === "/blog" && pathname.startsWith("/blog/"));
     return <Link href={href} key={href} aria-current={active ? "page" : undefined} onClick={closeMenu}>{label}</Link>;
   });
   const categoryMenu = useRef(null);
@@ -127,7 +127,7 @@ export default function StoreNavigation() {
       <nav className="mobile-dock" aria-label="دسترسی سریع فروشگاه">
         {[
           ["/", "خانه", "home", pathname === "/"],
-          ["/shop", "فروشگاه", "bike", /^\/(shop|product)(?:\/|$)/.test(pathname)],
+          ["/shop", "فروشگاه", "bike", /^\/(shop|product|brands)(?:\/|$)/.test(pathname)],
           ["/cart", "سبد خرید", "cart", ["/cart", "/checkout"].includes(pathname)],
           ["/account", "حساب من", "user", pathname === "/login" || pathname.startsWith("/account")],
         ].map(([href, label, icon, active]) =>

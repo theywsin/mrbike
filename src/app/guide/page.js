@@ -1,11 +1,11 @@
-import Image from "next/image";
-import drive from "@/art/drive.webp";
+import BikeFinder from "./bike-finder";
+import { Riders } from "@/components/ride-art";
 import Link from "next/link";
 import { Icon } from "@/components/store-ui";
 
 export const metadata = { title: "راهنمای خرید دوچرخه", alternates: { canonical: "/guide" } };
 
-export default function GuidePage() {
+export default async function GuidePage({ searchParams }) {
   return <article className="store-container page-shell guide-page">
     <nav className="breadcrumbs" aria-label="مسیر صفحه"><Link href="/">صفحهٔ اصلی</Link><Icon name="chevron" size={14} />راهنمای خرید</nav>
     <header className="guide-intro">
@@ -13,8 +13,9 @@ export default function GuidePage() {
         <h1 className="page-title">راهنمای انتخاب دوچرخه</h1>
         <Link href="/shop" className="button button-primary">مشاهدهٔ فروشگاه <Icon name="arrow" size={18} /></Link>
       </div>
-      <Image src={drive} unoptimized alt="" width={168} height={168} />
+      <Riders cycling />
     </header>
+    <BikeFinder values={await searchParams} />
     <nav className="guide-index" aria-label="موضوعات راهنمای خرید">
       <Link href="#choose">نوع مسیر</Link>
       <Link href="#size">سایز فریم</Link>

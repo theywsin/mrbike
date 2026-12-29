@@ -2,7 +2,8 @@ import "./globals.css";
 import "./uiverse.css";
 import "./store-custom.css";
 import "./storefront.css";
-import { Footer, Header } from "@/components/store-ui";
+import Footer from "@/components/store-footer";
+import { Header } from "@/components/store-ui";
 import { StoreCurrency } from "@/components/store-price";
 import { storeContent } from "@/server/store-content";
 
@@ -22,7 +23,7 @@ export default async function RootLayout({ children }) {
   return (
     <html lang="fa" dir="rtl" suppressHydrationWarning>
       <head><script dangerouslySetInnerHTML={{ __html: `try { if (localStorage.getItem("mrbike-theme") === "dark") document.documentElement.dataset.theme = "dark" } catch {}` }} /></head>
-      <body>
+      <body id="store-top">
         <a href="#main-content" className="skip-link">رفتن به محتوای اصلی</a>
         <Header settings={settings} />
         <StoreCurrency currency={settings.currency}>

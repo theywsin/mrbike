@@ -62,10 +62,10 @@ try {
   await send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "reduce" }] });
   for (const width of [320, 390, 768, 1440]) {
     await send("Emulation.setDeviceMetricsOverride", { width, height: 900, deviceScaleFactor: 1, mobile: false });
-    for (const path of ["/", "/shop", "/product/sample-mountain-bike", "/admin-login"]) {
+    for (const path of ["/", "/shop", "/product/sample-mountain-bike", "/admin-login", "/404"]) {
       await navigate(path);
       if (path === "/" && width < 768) {
-        await until(() => get("!!document.querySelector('.home-journal.home-rail')"));
+        await until(() => get("!!document.querySelector('.store-home .home-content')"));
         assert.deepEqual(await get("[...document.querySelectorAll('.mobile-dock a')].map(a => a.pathname)"),
           ["/", "/shop", "/cart", "/account"]);
         assert.ok(await get(`document.querySelector('.header-actions a[href="/search"]').offsetWidth >= 44`));
@@ -73,6 +73,12 @@ try {
         for (let i = 0; i < count; i++) {
           const rail = `document.querySelectorAll('.home-rail')[${i}]`;
           if (!await get(`${rail}.scrollWidth > ${rail}.clientWidth + 1`)) continue;
+          if (await get(`${rail}.matches('.product-grid, .category-grid')`)) {
+            assert.ok(await get(`!${rail}.nextElementSibling?.classList.contains('home-rail-controls')`));
+            await get(`${rail}.scrollTo({ left: -${rail}.scrollWidth, behavior: 'instant' })`);
+            await until(() => get(`${rail}.scrollLeft < -1`));
+            continue;
+          }
           const controls = rail + ".nextElementSibling";
           await until(() => get(`!${controls}.hidden`));
           await get(`${controls}.querySelector('button:last-child').click()`);
@@ -81,14 +87,22 @@ try {
           await until(() => get(`Math.abs(${rail}.scrollLeft) < 1`));
         }
       }
+      if (path === "/404") {
+        await until(() => get("!!document.querySelector('.detour h1')"));
+        assert.deepEqual(await get("[...document.querySelectorAll('.detour nav a')].map(a => a.pathname)"), ["/shop", "/"]);
+        assert.equal(await get("document.querySelector('.detour form[role=search]').getAttribute('action')"), "/search");
+        await until(() => get("[...document.querySelectorAll('.detour img')].some(i=>i.naturalWidth>0)"));
+      }
       if (path === "/admin-login") {
         await until(() => get("getComputedStyle(document.querySelector('.store-header')).display === 'none'"));
       }
       if (path === "/shop") {
-        await until(() => get("!!document.querySelector('.catalog-options')"));
+        await until(() => get("document.querySelector('.catalog-options summary')?.offsetWidth > 0"));
         assert.ok(await get("!document.querySelector('.catalog-options').open"));
-        await get("document.querySelector('.catalog-options summary').click(); document.querySelector('.catalog-extra-filters summary').click()");
-        assert.ok(await get("document.querySelector('input[name=minPrice]').offsetWidth > 0"));
+        await get("document.querySelector('.catalog-options summary').click()");
+        await until(() => get("document.querySelector('.catalog-extra-filters summary').offsetWidth > 0"));
+        await get("document.querySelector('.catalog-extra-filters summary').click()");
+        await until(() => get("document.querySelector('input[name=minPrice]').offsetWidth > 0"));
       }
       if (path.startsWith("/product/") && width < 768) {
         await until(() => get("!!document.querySelector('.buy-buttons') && !document.querySelector('.mobile-dock').offsetWidth"));
@@ -111,13 +125,15 @@ try {
   assert.equal(schema["@type"], "Product");
   assert.ok(schema.offers.some((offer) => offer.sku === "SAMPLE-MTB-M" && offer.price === "325000000" && offer.priceCurrency === "IRR"));
   assert.ok(schema.offers.some((offer) => offer.sku === "SAMPLE-MTB-L" && offer.availability.endsWith("/OutOfStock")));
-  await until(() => get("Array.from(document.images).some(image => image.currentSrc.includes('/api/media/') && image.naturalWidth > 0)"));
+  await until(() => get("Array.from(document.querySelectorAll('.detail-gallery img')).some(image => decodeURIComponent(image.currentSrc).includes('/api/media/') && image.naturalWidth > 0)"));
   const old = await fetch(origin + "/legacy/sample-mountain-bike", { redirect: "manual" });
   assert.equal(old.status, 308);
   assert.equal(old.headers.get("location"), "/product/sample-mountain-bike");
-  const missing = await fetch(origin + "/product/stage7-missing");
-  assert.equal(missing.status, 404);
-  assert.match(await missing.text(), /صفحه پیدا نشد/);
+  for (const path of ["/404", "/product/stage7-missing", "/unknown/stage7-missing"]) {
+    const missing = await fetch(origin + path);
+    assert.equal(missing.status, 404, path);
+    assert.match(await missing.text(), /صفحه پیدا نشد/);
+  }
   console.log("Verified four viewport widths, RTL, keyboard, reduced motion, product JSON-LD, images, legacy redirect and 404.");
 } finally {
   socket?.close();

@@ -11,8 +11,9 @@ export default function ProductPurchaseInfo({ warranty, returns, available, ship
   const [min, max] = method?.businessDays ?? [];
 
   return <div className="product-purchase-info">
-    <section className="product-delivery" aria-labelledby="product-delivery-title">
-      <h2 id="product-delivery-title">برآورد هزینه و زمان ارسال</h2>
+    <details className="product-policy">
+      <summary>هزینه و زمان ارسال</summary>
+      <div className="product-delivery">
       <div aria-live="polite">
         {!available ? <p>برای گزینهٔ ناموجود، برآورد ارسال نمایش داده نمی‌شود.</p> :
           method ? <dl>
@@ -30,7 +31,8 @@ export default function ProductPurchaseInfo({ warranty, returns, available, ship
         </label>
         <p className="product-delivery-note" id="product-delivery-note">تعرفه و زمان تحویل نمونهٔ آزمایشی‌اند. هزینهٔ سفارش در تسویه‌حساب نمایش داده می‌شود.</p>
       </>}
-    </section>
+      </div>
+    </details>
     <details className="product-policy">
       <summary>گارانتی</summary>
       <p dir="auto">{warranty || "شرایط گارانتی برای این محصول ثبت نشده است."}</p>

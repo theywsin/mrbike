@@ -8,7 +8,7 @@
 body { background: var(--page); }
 .store-header, .skip-link, .icon-button, .mobile-nav nav, .category-card, .product-card,
 .login-card, .store-check-icon { background: var(--panel); }
-.store-header .store-logo { background: #fff; border-radius: .5rem; }
+[data-theme="dark"] .store-header .store-logo img, .footer-logo img { filter: url(#light-wordmark); }
 .account-form input, .account-form textarea, .catalog-filters input:not([type=checkbox]),
 .catalog-filters select, .variant-field select, .checkout-grid select {
   background: var(--panel); color: var(--ink); border-color: var(--field-border);
@@ -101,7 +101,6 @@ html:has(.mobile-drawer[open]) { overflow: hidden; }
   .brand-loading-word span span { animation: none; }
 }
 
-[data-theme="dark"] .empty-cart-art { background: #0a0a0a; border-radius: 1rem; }
 [data-theme="dark"] .header-actions a[aria-label="سبد خرید"] { background: #0a0a0a; color: var(--ink); }
 
 .store-mega summary { cursor: pointer; white-space: nowrap; padding-block: .75rem; }
@@ -223,14 +222,7 @@ body { min-height: 100dvh; display: flex; flex-direction: column; }
 @media (hover: hover) {
   .product-grid .product-card:hover, .category-grid .category-card:hover { border-color: var(--field-border); box-shadow: 0 8px 22px #10101012; }
 }
-.store-footer .footer-inner { display: grid; grid-template-columns: 2fr 1fr 1fr; align-items: start; }
-.footer-inner nav { display: grid; align-content: start; gap: .15rem; }
-.footer-inner nav strong { margin-block-end: .45rem; }
-.footer-inner nav a { color: #ddd; font-size: .9rem; }
-.footer-inner nav a:hover { color: #ff998f; }
 @media (max-width: 767px) {
-  .store-footer .footer-inner { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.5rem .75rem; }
-  .footer-inner > div { grid-column: 1 / -1; }
   .page-shell .catalog-filters > button { width: 100%; }
   .catalog-extra-filters summary span { display: block; margin: .25rem 1rem 0 0; }
   .product-card .product-card-action { padding-inline: .65rem; }

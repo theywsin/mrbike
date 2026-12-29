@@ -73,6 +73,17 @@ export default function AdminForm({ entity, fixed, children, label = "ذخیره
         url += "/media?" + new URLSearchParams({ ...params, ...fixed });
         body = file;
       } else {
+        if (formData.has("gallery_files")) {
+          const files = formData.getAll("gallery_files").filter(file => file.size);
+          const alts = formData.getAll("gallery_alt");
+          delete fields.gallery_files;
+          delete fields.gallery_alt;
+          fields.gallery = [];
+          for (const [index, file] of files.entries()) {
+            setMessage(`بارگذاری عکس ${index + 1} از ${files.length}…`);
+            fields.gallery.push({ key: await uploadImage(file), alt: alts[index] || "" });
+          }
+        }
         const initialImage = fields.initial_image;
         delete fields.initial_image;
         if (initialImage instanceof File && initialImage.size) fields.initial_image_key = await uploadImage(initialImage);

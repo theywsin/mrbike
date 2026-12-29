@@ -1,3 +1,5 @@
+import BrandStrip from "./brand-strip";
+import RideBanner from "@/components/ride-banner";
 import Image from "next/image";
 import QuickSearch from "@/components/quick-search";
 import HomeHero from "./home-hero";
@@ -42,7 +44,9 @@ export default async function HomePage() {
             <HomeRail className="category-grid" label={titles.categories}>
               {sections.map((entry) => (
                 <Link key={entry.slug} href={`/shop/${encodeURIComponent(entry.slug)}`} className="category-card">
-                  <ProductArt image={entry.image_key} art={entry.art} alt={entry.image_alt || ""} />
+                  {entry.slug === "mountain-bikes" && (!entry.image_key || entry.image_alt === "نشان مستر بایک برای آزمون ورود رسانه")
+                    ? <div className="product-art"><Image src="/mrbike-hero.webp" alt="" fill sizes="20vw" style={{ objectFit:"cover",padding:0 }} /></div>
+                    : <ProductArt image={entry.image_key} art={entry.art} alt={entry.image_alt || ""} />}
                   <div><h3>{entry.name}</h3><span><Icon name="arrow" size={17} /></span></div>
                 </Link>
               ))}
@@ -62,7 +66,7 @@ export default async function HomePage() {
             <h2>{titles.latest}</h2>
             <Link href="/shop">همهٔ محصولات <Icon name="arrow" size={18} /></Link>
           </div>
-          {catalog.demo && <PreviewNotice />}
+          {(catalog.demo || process.env.CATALOG_DEMO === "1") && <PreviewNotice />}
           {catalog.products.length ? (
             <HomeRail className="product-grid" label={titles.latest}>
               {catalog.products.map((product) => <ProductCard key={product.slug} product={product} />)}
@@ -74,7 +78,7 @@ export default async function HomePage() {
           { key: "sale", title: titles.sale, items: sale.products, href: "/search?discounted=1" },
           { key: "popular", title: titles.popular, items: popular.products, href: "/search?sort=popular&minRating=1" },
           { key: "best", title: titles.best, items: best.demo ? [] : best.products, href: "/search?sort=best-selling" },
-        ].filter(({ key, items }) => show(key) && items.length).map(({ key, title, items, href }) => <section key={key} className="home-section home-offers">
+        ].filter(({ key, items }) => show(key) && items.length).map(({ key, title, items, href }) => <section key={key} className="home-section home-offers" data-offer={key}>
           <div className="section-heading"><h2>{title}</h2><Link href={href}>مشاهدهٔ همه <Icon name="arrow" size={18} /></Link></div>
           <HomeRail className="product-grid" label={title}>
             {items.map((product) => <ProductCard key={product.slug} product={product} />)}
@@ -82,17 +86,14 @@ export default async function HomePage() {
         </section>)}
         {show("brands") && !catalog.demo && brandList.length > 0 && <section className="home-section">
           <div className="section-heading"><h2>{titles.brands}</h2></div>
-          <HomeRail className="home-brands" label={titles.brands}>
+          <BrandStrip label={titles.brands}>
             {brandList.slice(0, 12).map(({ slug, name, image_key, image_alt }) => <Link key={slug} href={"/brands/" + encodeURIComponent(slug)}>
               {image_key && <Image src={"/api/media/" + image_key} alt={image_alt} width={90} height={45} />}{name}
             </Link>)}
-          </HomeRail>
+          </BrandStrip>
         </section>}
 
-        <Link className="ride-banner" href="/ride" prefetch={false}>
-          <Image src="/ride/road.png" alt="" fill sizes="(max-width: 48rem) 100vw, 75vw" />
-          <strong>رکاب بزن، تخفیف بگیر</strong><span>بازی جادهٔ ساحلی ←</span>
-        </Link>
+        <RideBanner />
         <section hidden={!show("benefits")} className="home-benefits" aria-labelledby="why-mrbike">
           <div><h2 id="why-mrbike">{titles.benefits}</h2><Link href="/guide">راهنمای خرید <Icon name="arrow" size={18} /></Link></div>
           {Object.entries(settings.benefits).filter(([, label]) => label).map(([icon, label]) => <div key={icon}><Icon name={icon} size={29} /><span>{label}</span></div>)}

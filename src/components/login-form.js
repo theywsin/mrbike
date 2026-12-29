@@ -15,7 +15,7 @@ const messages = {
   UNAVAILABLE: "سرویس ورود موقتاً در دسترس نیست. دوباره تلاش کنید.",
 };
 
-export default function LoginForm({ destination }) {
+export default function LoginForm({ destination, checkout }) {
   const router = useRouter();
   const [phone, setPhone] = useState("");
   const [confirmed, setConfirmed] = useState("");
@@ -25,9 +25,10 @@ export default function LoginForm({ destination }) {
   const [info, setInfo] = useState("");
   const [busy, setBusy] = useState(false);
   const deadline = useRef(0);
+  const phoneField = useRef(null);
   const otpField = useRef(null);
 
-  useEffect(() => { if (confirmed) otpField.current?.focus(); }, [confirmed]);
+  useEffect(() => { if (confirmed && !busy) otpField.current?.focus(); }, [confirmed, busy]);
 
   useEffect(() => {
     const timer = window.setInterval(() => {
@@ -85,22 +86,29 @@ export default function LoginForm({ destination }) {
   }
 
   return (
-    <form className="account-form" onSubmit={(event) => submit(event, Boolean(confirmed))}>
+    <form noValidate className="account-form" onSubmit={(event) => submit(event, Boolean(confirmed))}>
+      <header>
+        <p className="login-step">{confirmed ? "مرحلهٔ ۲ از ۲" : "مرحلهٔ ۱ از ۲"}</p>
+        <h1>{confirmed ? "تأیید شمارهٔ موبایل" : checkout ? "ورود برای ادامهٔ خرید" : "ورود یا ثبت‌نام"}</h1>
+        <p className="login-hint">{confirmed
+          ? <>کد ۶ رقمی ارسال‌شده به <bdi dir="ltr">{localPhone(confirmed)}</bdi> را وارد کنید.</>
+          : "برای دریافت کد ورود، شمارهٔ موبایل خود را وارد کنید."}</p>
+      </header>
       {confirmed ? <>
-        <p>کد ۶ رقمی ارسال‌شده به <bdi dir="ltr">{localPhone(confirmed)}</bdi> را وارد کنید. کد تا ۵ دقیقه اعتبار دارد.</p>
         <label>کد یک‌بارمصرف
-          <span className="otp-slots" dir="ltr"><input ref={otpField} pattern="[0-9]{6}" name="code" dir="ltr" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={code} onChange={(event) => setCode(asciiDigits(event.target.value).replace(/\D/g, "").slice(0, 6))} required />
+          <span className="otp-slots" dir="ltr"><input ref={otpField} disabled={busy} aria-invalid={Boolean(message)} aria-describedby={message ? "login-error" : undefined} pattern="[0-9]{6}" name="code" dir="ltr" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={code} onChange={(event) => { setMessage(""); setCode(asciiDigits(event.target.value).replace(/\D/g, "").slice(0, 6)); }} required />
           <span className="otp-digits" aria-hidden="true">{Array.from({ length: 6 }, (_, index) =>
             <span key={index} data-current={index === Math.min(code.length, 5)}>{code[index] ?? ""}</span>)}</span>
           </span>
         </label>
+        <small>این کد تا ۵ دقیقه اعتبار دارد.</small>
       </> : <label>شمارهٔ موبایل
-        <input name="phone" type="tel" inputMode="tel" enterKeyHint="go" dir="ltr" autoComplete="tel-national" placeholder="۰۹۱۲۳۴۵۶۷۸۹" maxLength={24} value={phone} onChange={(event) => { setPhone(event.target.value); setMessage(""); }} required />
+        <input ref={phoneField} disabled={busy} aria-invalid={Boolean(message)} aria-describedby={message ? "login-error" : undefined} name="phone" type="tel" inputMode="tel" enterKeyHint="go" dir="ltr" autoComplete="tel-national" placeholder="۰۹۱۲۳۴۵۶۷۸۹" maxLength={24} value={phone} onChange={(event) => { setPhone(event.target.value); setMessage(""); }} required />
       </label>}
-      {message && <p className="account-error" role="alert">{message}</p>}
-      {info && <p role="status">{info}</p>}
+      {message && <p id="login-error" className="account-error" role="alert">{message}</p>}
+      {info && <p className="sr-only" role="status">{info}</p>}
       <button className="button button-primary" type="submit" disabled={busy || (!confirmed && remaining > 0)}>
-        {busy ? <StoreProgress>در حال انجام…</StoreProgress> : confirmed ? "تأیید و ورود" : remaining ? `ارسال کد تا ${number(remaining)} ثانیهٔ دیگر` : "دریافت کد"}
+        {busy ? <StoreProgress>در حال انجام…</StoreProgress> : confirmed ? "تأیید و ورود" : remaining ? `ارسال کد تا ${number(remaining)} ثانیهٔ دیگر` : "دریافت کد ورود"}
       </button>
       {confirmed && <div className="account-actions">
         <button type="button" className="account-text-button" disabled={busy || remaining > 0} onClick={() => submit(null, false)}>
@@ -108,6 +116,7 @@ export default function LoginForm({ destination }) {
         </button>
         <button type="button" className="account-text-button" disabled={busy} onClick={() => {
           setConfirmed(""); setCode(""); setMessage(""); setInfo(""); startCooldown(0);
+          requestAnimationFrame(() => phoneField.current?.select());
         }}>تغییر شماره</button>
       </div>}
     </form>

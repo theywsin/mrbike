@@ -7,7 +7,7 @@ import { orderDate, orderStatus } from "@/components/order-format";
 export default async function OrdersAdmin({ searchParams }) {
   await requireAdmin();
   const params = await searchParams;
-  const q = typeof params.q === "string" ? params.q.trim().slice(0, 100) : "";
+  const q = typeof params.q === "string" ? params.q.replaceAll("\0", "").trim().slice(0, 100) : "";
   const status = orderStates.includes(params.status) ? params.status : "";
   const page = Math.max(1, Math.min(10000, Number.parseInt(params.page, 10) || 1));
   const result = await orderList(q, status, page);

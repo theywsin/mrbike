@@ -6,13 +6,16 @@ test("LimoSMS sends marketing only with consent and records the provider referen
   process.env.SMS_DELIVERY_ENABLED = "1";
   process.env.LIMOSMS_API_KEY = "test-key";
   process.env.LIMOSMS_SENDER = "10001234";
+  let eventKey = "campaign:user";
+  let eligible = true;
   let consent = true;
   let calls = 0;
   let status;
   const pool = {
     async query(sql, params) {
       if (sql.includes("SELECT templates")) return { rows: [{ templates: { marketing: { enabled: true } } }] };
-      if (sql.includes("RETURNING o.*")) return { rows: [{ id: "job", phone: "+989121234567", kind: "marketing", arguments: ["پیام آزمون"] }] };
+      if (sql.includes("RETURNING o.*")) return { rows: [{ id: "job", event_key: eventKey, phone: "+989121234567", kind: "marketing", arguments: ["پیام آزمون"] }] };
+      if (sql.includes("newsletter_recipients")) return { rowCount: eligible ? 1 : 0 };
       if (sql.includes("sms_preferences")) return { rows: [{ phone: "+989121234567", marketing: consent }] };
       if (sql.includes("provider_ref=$3")) status = params.slice(1);
       return { rows: [] };
@@ -30,6 +33,11 @@ test("LimoSMS sends marketing only with consent and records the provider referen
   consent = false;
   assert.equal(await dispatchSms(pool, null, send), "cancelled");
   assert.equal(calls, 1);
+  eventKey = "newsletter:campaign:lead";
+  assert.equal(await dispatchSms(pool, null, send), "accepted");
+  eligible = false;
+  assert.equal(await dispatchSms(pool, null, send), "cancelled");
+  assert.equal(calls, 2);
 });
 
 test("LimoSMS submits approved patterns and accepts success without a tracking ID", async () => {

@@ -71,14 +71,36 @@ export async function enqueueMarketing(actor, input) {
   return inTransaction(getDatabase(), async (client) => {
     const { rows: [enabled] } = await client.query("SELECT templates -> 'marketing' ->> 'enabled' AS enabled FROM commerce.sms_settings");
     if (enabled.enabled !== "true") invalid();
-    const result = await client.query(`
+    const audience = input.audience ?? "customers";
+    if (!["newsletter", "customers"].includes(audience)) invalid();
+    const result = await client.query(audience === "newsletter" ? `
+      INSERT INTO commerce.sms_outbox(event_key,kind,phone,arguments)
+      SELECT 'newsletter:' || $1::text || ':' || id,'marketing',phone,jsonb_build_array($2::text)
+      FROM commerce.newsletter_recipients
+      ON CONFLICT(event_key) DO NOTHING
+    ` : `
       INSERT INTO commerce.sms_outbox(event_key,kind,user_id,phone,arguments)
       SELECT $1::text || ':' || u.id,'marketing',u.id,u."phoneNumber",jsonb_build_array($2::text)
       FROM commerce.sms_preferences p JOIN public."user" u ON u.id=p.user_id
       WHERE p.marketing AND u."phoneNumberVerified" AND u."phoneNumber" ~ '^[+]989[0-9]{9}$'
       ON CONFLICT(event_key) DO NOTHING
     `, [id, message]);
-    await audit(client, actor, "sms_campaign", id, "queue", { count: result.rowCount });
+    await audit(client, actor, "sms_campaign", id, "queue", { audience, count: result.rowCount });
     return { id, created: result.rowCount };
+  });
+}
+
+export async function updateSmsLead(actor, input) {
+  const id = uuid(input.id);
+  const { status } = input;
+  if (!["confirmed", "unsubscribed"].includes(status)) invalid();
+  return inTransaction(getDatabase(), async (client) => {
+    const result = await client.query(`
+      UPDATE commerce.sms_leads SET status=$2
+      WHERE id=$1 AND (status='pending' OR (status='confirmed' AND $2='unsubscribed'))
+    `, [id, status]);
+    if (!result.rowCount) invalid();
+    await audit(client, actor, "sms_lead", id, "update", { status });
+    return { id };
   });
 }

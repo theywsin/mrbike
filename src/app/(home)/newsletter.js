@@ -9,9 +9,10 @@ export default function Newsletter({ title, description }) {
     <div><h2 id="newsletter-title">{title}</h2>{description && <p>{description}</p>}</div>
     <form action={action}>
       <div>
-        <input aria-label="آدرس ایمیل" name="email" placeholder="آدرس ایمیل" type="email" dir="ltr" autoComplete="email" required maxLength={254} />
-        <button className="button button-primary" disabled={pending}>{pending ? "در حال ثبت…" : "عضویت در خبرنامه"}</button>
+        <input aria-label="شماره موبایل" name="phone" placeholder="شماره موبایل" type="tel" dir="ltr" autoComplete="tel" required maxLength={32} />
+        <button className="button button-primary" disabled={pending}>{pending ? "در حال ثبت…" : "عضویت پیامکی"}</button>
       </div>
+      <label><input type="checkbox" name="consent" required /> با دریافت پیامک اخبار و تخفیف‌های مستربایک موافقم.</label>
       {message && <p role="status">{message}</p>}
     </form>
   </section>;

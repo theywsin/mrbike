@@ -3,6 +3,7 @@ import { customerDashboard, requireCustomer } from "@/server/customer";
 import { Icon } from "@/components/store-icon";
 import { number } from "@/components/store-format";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
+import RideBanner from "@/components/ride-banner";
 import OrderList from "./orders/order-list";
 
 export default async function AccountPage() {
@@ -37,5 +38,6 @@ export default async function AccountPage() {
       <Link href="/account/profile"><Icon name="user" />ویرایش پروفایل</Link>
       <Link href="/guide"><Icon name="headset" />راهنمای خرید</Link>
     </div>
+    <RideBanner best={summary.best} />
   </div>;
 }

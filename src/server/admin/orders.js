@@ -1,4 +1,5 @@
 import "server-only";
+import { normalizedSearchSql, normalizeSearchText } from "@/server/search-normalization.mjs";
 import { getDatabase } from "@/server/db";
 import { customerOrder, isUuid } from "@/server/customer";
 import { CommerceError } from "@/server/commerce/cart";
@@ -17,9 +18,9 @@ export async function orderList(q, status, page) {
       EXISTS (SELECT 1 FROM commerce.payments p WHERE p.order_id=o.id AND p.status='review') AS review
     FROM commerce.orders o
     WHERE ($2='' OR o.status=$2) AND ($1='' OR strpos(o.id::text, lower($1))>0
-      OR strpos(COALESCE(o.shipping_address->>'recipient',''), $1)>0)
+      OR strpos(${normalizedSearchSql("COALESCE(o.shipping_address->>'recipient','')")}, $1)>0)
     ORDER BY o.created_at DESC, o.id LIMIT 26 OFFSET $3
-  `, [q, status, (page - 1) * 25]);
+  `, [normalizeSearchText(q), status, (page - 1) * 25]);
   return { rows: rows.slice(0, 25), more: rows.length > 25 };
 }
 

@@ -157,6 +157,8 @@ test("checkout, last-unit concurrency and payment reconciliation through Postgre
 
   const one = await login("09121114411");
   const two = await login("09121114412");
+  assert.equal((await request("/checkout", null, one)).headers.get("location"), "/cart");
+  assert.equal((await request("/checkout", null, one + "; " + guest)).status, 200);
   const firstAddress = await address(one);
   const secondAddress = await address(two);
   const merged = await request("/api/cart", null, `${one}; ${guest}`);
@@ -285,15 +287,17 @@ test("checkout, last-unit concurrency and payment reconciliation through Postgre
   await t.test("ride admin protects settings, snapshots each run and edits records without issuing coupons", async () => {
     const phone = "09121114413";
     const manager = await login(phone);
-    const settings = {entity:"ride_settings", revision:1, startSpeed:"۲۰", maxSpeed:20, coinCount:3,
-      threshold0:7, threshold1:14, threshold2:27, amount0:31250, amount1:60000, amount2:140000};
+    const {rows:[{revision}]} = await db.query("SELECT revision FROM commerce.ride_settings");
+    assert.deepEqual((await json(await request("/api/ride"))).prizes.at(-1),[30,10000000]);
+    const settings = {entity:"ride_settings", revision, startSpeed:"۲۰", maxSpeed:20, coinCount:3,
+      threshold0:7, threshold1:14, threshold2:27, amount0:31250, amount1:60000, amount2:10000000};
     const save = data => request("/api/admin", data, manager);
     assert.equal((await request("/api/admin", settings)).status,401);
     assert.equal((await save(settings)).status,403);
     await run(process.execPath, ["scripts/grant-admin.mjs",phone], {env});
     assert.equal((await request("/admin/ride",null,manager)).status,200);
     for (const invalid of [{startSpeed:22},{maxSpeed:41},{coinCount:0},{coinCount:5},
-      {threshold0:3},{threshold2:12},{amount0:-1},{amount2:500001},{amount1:1},{startSpeed:[11]}]) {
+      {threshold0:3},{threshold2:12},{amount0:-1},{amount2:10000001},{amount1:1},{startSpeed:[11]}]) {
       assert.equal((await save({...settings,...invalid})).status,400);
     }
     await json(await save(settings));
@@ -307,7 +311,7 @@ test("checkout, last-unit concurrency and payment reconciliation through Postgre
     const moves = [[31,"U"],[84,"D"]];
     while(!state.crashed) step(moves.find(([tick])=>tick===state.tick)?.[1]);
     assert.equal(state.coins,9);
-    await json(await save({...settings, revision:2, coinCount:1, startSpeed:9, amount0:12345}));
+    await json(await save({...settings, revision:revision+1, coinCount:1, startSpeed:9, amount0:12345}));
     const {rows:[rider]} = await db.query("UPDATE commerce.riders SET started=now()-interval '30 seconds' WHERE run=$1 RETURNING user_id",[session.run]);
     const data = {action:"finish",run:session.run,ticks:state.tick,moves,rules:{},amount:999999};
     const result = await json(await ride(data));

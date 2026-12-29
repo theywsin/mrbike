@@ -22,6 +22,7 @@ export default async function SmsAdmin({ searchParams }) {
   const link = (next) => "?" + new URLSearchParams({ status, page: String(next) });
   return <>
     <h1 className="page-title">مدیریت پیامک‌ها</h1>
+    <Link className="button" href="/admin/sms/leads">لیدهای خبرنامهٔ پیامکی</Link>
     <div className="admin-grid">
       <section className="account-panel">
         <h2>الگوها و اتصال</h2>
@@ -39,7 +40,8 @@ export default async function SmsAdmin({ searchParams }) {
         </AdminForm>
       </section>
       <section className="account-panel"><h2>پیام تبلیغاتی</h2>
-        <AdminForm entity="sms_marketing" fixed={{ id: randomUUID() }} confirmMessage="پیام برای مشتریان دارای رضایت در صف قرار بگیرد؟" label="افزودن به صف">
+        <AdminForm entity="sms_marketing" fixed={{ id: randomUUID() }} confirmMessage="پیام برای گروه انتخابی در صف قرار بگیرد؟" label="افزودن به صف">
+          <label>گیرندگان<select name="audience"><option value="customers">مشتریان دارای رضایت</option><option value="newsletter">اعضای تأییدشدهٔ خبرنامه</option></select></label>
           <label>آرگومان متن در الگوی تأییدشده<textarea name="message" rows={3} maxLength={250} required /></label>
         </AdminForm>
       </section>

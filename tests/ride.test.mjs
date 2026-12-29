@@ -31,7 +31,7 @@ test("lane changes stay on the road and awards use exact thresholds",()=>{
   const {step,state}=createRide(21);
   for(let i=0;i<12;i++)step(i%5===0?"L":undefined);
   assert.equal(state.x,-1);
-  assert.deepEqual([4,5,14,15,29,30,400].map(coins => prize(coins)),[0,20000,20000,50000,50000,100000,100000]);
+  assert.deepEqual([4,5,14,15,29,30,400].map(coins => prize(coins)),[0,20000,20000,50000,50000,10000000,10000000]);
 });
 
 test("two coins per 36 m and a capped acceleration curve",()=>{

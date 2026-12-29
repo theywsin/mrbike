@@ -1,0 +1,11 @@
+.bike-finder { --k-progress-height:.4rem; --k-progress-color:var(--accent); --k-bg-tertiary:var(--border); --k-radius-full:1rem; }
+.bike-finder header { min-height:2.75rem; color:var(--muted); font-size:.9rem; }
+.bike-finder header a,.finder-tags a { display:inline-flex; align-items:center; min-height:2.75rem; color:var(--accent); }
+.bike-finder .k-progress { margin-bottom:1.3rem; }
+.finder-options,.bike-finder .product-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,13rem),1fr)); gap:.65rem; }
+.finder-options a { display:flex; align-items:center; justify-content:space-between; gap:.45rem; border:1px solid var(--border); padding:.85rem; border-radius:.9rem; font-weight:700; }
+.finder-options a:hover,.finder-options a:focus-visible { background:var(--surface); border-color:var(--accent); }
+.finder-options svg { color:var(--accent); flex-shrink:0; }
+.finder-tags { display:flex; flex-wrap:wrap; gap:.45rem; margin-bottom:1rem; }
+.finder-tags a { background:var(--surface); padding-inline:.65rem; font-size:.84rem; border-radius:.75rem; }
+.bike-finder .account-secondary { margin-top:1rem; }

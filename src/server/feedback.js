@@ -34,9 +34,9 @@ export async function recentPublishedReviews() {
     SELECT f.id, f.rating, left(f.body, 240) AS body, length(f.body) > 240 AS shortened, p.slug, p.title
     FROM commerce.product_feedback f JOIN commerce.products p ON p.id = f.product_id
     WHERE f.kind = 'review' AND f.status = 'published' AND p.active
-      AND p.source IS DISTINCT FROM 'mrbike-sample'
+      AND ($1 OR p.source IS DISTINCT FROM 'mrbike-sample')
     ORDER BY f.created_at DESC, f.id LIMIT 3
-  `);
+  `, [process.env.CATALOG_DEMO === "1"]);
   return rows;
 }
 

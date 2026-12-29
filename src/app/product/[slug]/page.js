@@ -1,4 +1,5 @@
 import "./product.css";
+import { routeSlug } from "@/server/route-slug";
 import Link from "next/link";
 import { notFound, permanentRedirect } from "next/navigation";
 import { headers } from "next/headers";
@@ -20,11 +21,6 @@ export const dynamic = "force-dynamic";
 const getProduct = cache(productBySlug);
 const canonicalOrigin = "https://mrbikebbl.ir";
 
-function routeSlug(value) {
-  try { return decodeURIComponent(value).normalize("NFC"); }
-  catch { return value; }
-}
-
 function productSchema(product, feedback) {
   const url = new URL(`/product/${encodeURIComponent(product.slug)}`, canonicalOrigin).href;
   return {
@@ -42,7 +38,7 @@ function productSchema(product, feedback) {
       sku: variant.sku,
       priceCurrency: "IRR",
       price: variant.price,
-      availability: variant.stock > 0 ? "https://schema.org/InStock" : "https://schema.org/OutOfStock",
+      availability: variant.preorder ? "https://schema.org/PreOrder" : variant.stock > 0 ? "https://schema.org/InStock" : "https://schema.org/OutOfStock",
     })) }),
   };
 }
@@ -60,15 +56,17 @@ export async function generateMetadata({ params }) {
   };
 }
 
-export default async function ProductPage({ params }) {
+export default async function ProductPage({ params, searchParams }) {
   const { slug: rawSlug } = await params;
   const slug = routeSlug(rawSlug);
   const product = await getProduct(slug);
   if (!product) {
-    const old = await legacyProduct(`/product/${rawSlug}`, `/product/${encodeURIComponent(slug)}`);
+    const old = await legacyProduct(`/product/${slug}`, `/product/${encodeURIComponent(slug)}`);
     if (old) permanentRedirect(`/product/${encodeURIComponent(old)}`);
     notFound();
   }
+  const requested = (await searchParams).variant;
+  const initialVariant = product.variants.find(item => item.id === requested)?.id;
   const catalogCategories = await categories();
   const category = catalogCategories.find((item) => item.slug === product.category);
   const [{ related, complements }, feedback, user] = await Promise.all([
@@ -93,7 +91,7 @@ export default async function ProductPage({ params }) {
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(productSchema(product, feedback)).replaceAll("<", "\\u003c") }}
       />}
-      <ProductDetail hasRelated={related.length > 0} key={"detail:" + product.slug} product={product} shippingMethods={shippingMethods} restockSubscriptions={subscriptions} />
+      <ProductDetail rating={feedback && { average: feedback.average, count: feedback.count }} hasRelated={related.length > 0} initialVariant={initialVariant} key={"detail:" + product.slug + ":" + initialVariant} product={product} shippingMethods={shippingMethods} restockSubscriptions={subscriptions} />
       {product.description && <section className="specs product-description-panel" id="product-description" aria-labelledby="product-description-title">
         <h2 id="product-description-title">توضیحات محصول</h2>
         <MarkdownContent source={product.description} />

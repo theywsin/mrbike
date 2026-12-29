@@ -1,5 +1,4 @@
 import { Price } from "@/components/store-price";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireCustomer } from "@/server/customer";
 import { sandboxPage } from "@/server/commerce/payment";
@@ -18,7 +17,7 @@ export default async function SandboxPage({ params }) {
       <p><strong><Price rial={receipt.amount_irr} /></strong></p>
       {receipt.outcome === "pending" && receipt.status === "pending" ?
         <PaymentActions sandboxAuthority={receipt.authority} /> :
-        <Link className="button account-secondary" href={`/api/payment/callback?authority=${receipt.authority}`}>مشاهدهٔ نتیجه</Link>}
+        <a className="button account-secondary" href={`/api/payment/callback?authority=${receipt.authority}`}>مشاهدهٔ نتیجه</a>}
     </section>
   </div>;
 }

@@ -3,9 +3,10 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Price } from "./store-price";
+import "./quick-search.css";
 import { Icon } from "./store-icon";
 
-export default function QuickSearch() {
+export default function QuickSearch({ placeholder = "جست‌وجوی کالا، برند یا کد…" }) {
   const [query, setQuery] = useState("");
   const [result, setResult] = useState({ query: "", products: [] });
   const [open, setOpen] = useState(false);
@@ -46,7 +47,7 @@ export default function QuickSearch() {
     if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false);
   }} onKeyDown={handleKey}>
     <form action="/search" role="search">
-      <input type="search" enterKeyHint="search" autoComplete="off" aria-describedby={visible ? "suggestion-help" : undefined} aria-label="جست‌وجوی سریع محصولات" placeholder="جست‌وجوی کالا، برند یا کد…" maxLength={100}
+      <input type="search" enterKeyHint="search" autoComplete="off" aria-describedby={visible ? "suggestion-help" : undefined} aria-label="جست‌وجوی سریع محصولات" placeholder={placeholder} maxLength={100}
         value={query} onChange={(event) => { setQuery(event.target.value); setOpen(true); }} onFocus={() => setOpen(true)} name="q" dir={query ? "auto" : "rtl"} />
       <button type="submit" aria-label="جست‌وجو" className="button button-primary"><Icon name="search" size={18} />جست‌وجو</button>
     </form>
@@ -57,8 +58,8 @@ export default function QuickSearch() {
       {correction && <li><Link href={`/search?${new URLSearchParams({ q: correction })}`} onClick={() => setOpen(false)}>
         منظورتان <bdi>{correction}</bdi> بود؟
       </Link></li>}
-      {suggestions.map(({ slug, title, price, available }) => <li key={slug}>
-        <Link href={`/product/${encodeURIComponent(slug)}`} onClick={() => setOpen(false)}>
+      {suggestions.map(({ slug, title, price, available, variant_id }) => <li key={slug}>
+        <Link href={`/product/${encodeURIComponent(slug)}` + (variant_id ? "?variant=" + variant_id : "")} onClick={() => setOpen(false)}>
           <span>{title}</span><small>{available ? <Price rial={price} /> : "ناموجود"}</small>
         </Link>
       </li>)}

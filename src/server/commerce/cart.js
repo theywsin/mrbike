@@ -30,6 +30,15 @@ export const setGuestCart = (response, id) => {
   });
 };
 
+// Read both carts without merging them on a prefetched checkout page.
+export async function hasCartItems({user, guest}) {
+  const { rowCount } = await getDatabase().query(`
+    SELECT 1 FROM commerce.carts c JOIN commerce.cart_items ci ON ci.cart_id=c.id
+    WHERE c.user_id=$1 OR (c.user_id IS NULL AND c.id=$2) LIMIT 1
+  `, [user.id, guest]);
+  return rowCount > 0;
+}
+
 export async function lockedCart(client, { user, guest }, create = false) {
   if (!user) {
     if (guest) {
@@ -100,10 +109,11 @@ async function cartSnapshot(client, cart, shipping, settings) {
   const method = shippingOptions.find(({ id }) => id === shipping) ?? shippingOptions[0];
   const variants = lines.length ? (await client.query(`
     SELECT replacement.product_id, replacement.id, replacement.sku, replacement.attributes,
-           i.on_hand - i.reserved AS stock
+           least(i.on_hand - i.reserved, 99) - coalesce(existing.quantity, 0) AS stock
     FROM commerce.variants original JOIN commerce.cart_items ci ON ci.variant_id = original.id
     JOIN commerce.variants replacement ON replacement.product_id = original.product_id AND replacement.active AND NOT replacement.preorder
     JOIN commerce.inventory i ON i.variant_id = replacement.id
+    LEFT JOIN commerce.cart_items existing ON existing.variant_id = replacement.id AND existing.cart_id = ci.cart_id
     WHERE ci.cart_id = $1 ORDER BY replacement.sku
   `, [cart.id])).rows : [];
   return {

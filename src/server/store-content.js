@@ -21,6 +21,8 @@ export const homeBenefits = {
 const defaults = {
   title: "مستر بایک | فروشگاه دوچرخه و تجهیزات",
   description: "فروشگاه دوچرخه، قطعات و تجهیزات مستر بایک",
+  aboutText: "در مستربایک می‌توانید دوچرخه، قطعه و لوازم جانبی را بر اساس مسیر و نیازتان انتخاب کنید. از رفت‌وآمد روزانه تا رکاب‌زدن در مسیرهای کوهستانی، راهنمای خرید و مقایسهٔ مدل‌ها برای همین انتخاب کنار شماست.",
+  contactText: "برای مشاورهٔ خرید، نام مدل و نوع مسیری را که در آن رکاب می‌زنید بفرستید. برای پیگیری خرید قبلی، شمارهٔ سفارش را در بخش پیگیری سفارش وارد کنید.",
   footerText: "دوچرخه، قطعات و تجهیزات دوچرخه‌سواری",
   footerLinks: [
     { label: "فروشگاه", href: "/shop" }, { label: "دسته‌بندی‌ها", href: "/#categories" },
@@ -31,7 +33,11 @@ const defaults = {
     popular: "محبوب‌ترین محصولات", best: "پرفروش‌ترین محصولات", reviews: "دیدگاه کاربران",
     newsletter: "خبرنامهٔ مستربایک" },
   benefits: homeBenefits, newsletterText: "برای دریافت خبرهای فروشگاه و مطالب تازه عضو شوید.",
-  sealHref: "", hidden: [], slideSeconds: 0, contactPhone: "", contactEmail: "", socialLinks: [], currency: "IRT",
+  sealHref: "", hidden: [], slideSeconds: 0, contactPhone: "", contactEmail: "", socialLinks: [
+    { label: "واتساپ", href: "https://wa.me/989052191978" },
+    { label: "اینستاگرام", href: "https://www.instagram.com/mrbikebbl/" },
+    { label: "تلگرام", href: "https://t.me/mrbikebbl" },
+  ], currency: "IRT",
 };
 
 export const storeContent = cache(async function storeContent() {
@@ -82,11 +88,13 @@ export async function saveStoreContent(actor, input) {
     benefits: Object.fromEntries(Object.entries(homeBenefits).map(([icon, label]) =>
       [icon, input["benefit_" + icon] === undefined ? label : text(input["benefit_" + icon], 100, true)])),
     newsletterText: input.newsletter_text === undefined ? defaults.newsletterText : text(input.newsletter_text, 240, true),
+    ...(input.about_text !== undefined && { aboutText: text(input.about_text, 4000) }),
+    ...(input.contact_text !== undefined && { contactText: text(input.contact_text, 4000) }),
     contactPhone, contactEmail, currency, sealHref: link(input.seal_href, true), slideSeconds,
     hidden: Object.keys(homeSections).filter((key) => input["show_" + key] !== "on"),
   };
   return inTransaction(getDatabase(), async (client) => {
-    await client.query("UPDATE commerce.store_content SET content=$2 WHERE id=$1", [id, content]);
+    await client.query("UPDATE commerce.store_content SET content=coalesce(content,'{}'::jsonb) || $2::jsonb WHERE id=$1", [id, content]);
     await audit(client, actor, "store_content", id, "save", {});
     return { id };
   });

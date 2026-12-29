@@ -1,3 +1,4 @@
+import { routeSlug } from "@/server/route-slug";
 import Link from "next/link";
 import Image from "next/image";
 import { cache } from "react";
@@ -12,7 +13,7 @@ export const dynamic = "force-dynamic";
 const getArticle = cache(blogArticle);
 
 export async function generateMetadata({ params }) {
-  const article = await getArticle((await params).slug);
+  const article = await getArticle(routeSlug((await params).slug));
   if (!article) return {};
   const title = article.seo_title || article.title;
   const description = article.seo_description || article.summary;
@@ -22,7 +23,7 @@ export async function generateMetadata({ params }) {
 }
 
 export default async function ArticlePage({ params }) {
-  const article = await getArticle((await params).slug);
+  const article = await getArticle(routeSlug((await params).slug));
   if (!article) notFound();
   return <div className="store-container page-shell">
     <article className="blog-reading">

@@ -1,3 +1,4 @@
+import AdminImages from "@/components/admin-images";
 import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -36,7 +37,7 @@ export default async function ProductAdmin({ params }) {
         </AdminForm>
       </section>
       <section className="account-panel" id="product-media">
-        <h2>تصاویر محصول</h2>
+        <h2>گالری محصول · {product.media.length.toLocaleString("fa-IR")} عکس</h2>
         <ul className="admin-records">{product.media.map((image) => <li key={image.position}>
           <Image src={`/api/media/${image.storage_key}`} alt={image.alt_text} width={84} height={64} unoptimized />
           <span>جایگاه {image.position + 1}{image.position === product.media[0]?.position && " · تصویر اصلی"}</span>
@@ -53,9 +54,8 @@ export default async function ProductAdmin({ params }) {
           </details>
           <AdminForm media fixed={{ action: "remove", product: id, position: image.position }} label="حذف تصویر" />
         </li>)}</ul>
-        {canAddImage && <AdminForm media fixed={{ action: "upload", product: id, position: "append" }} label="افزودن تصویر">
-          <label>فایل PNG، JPEG یا WebP تا ۱۰ مگابایت<input type="file" name="file" accept="image/png,image/jpeg,image/webp" required /></label>
-          <label>متن جایگزین<input name="alt" maxLength={240} /></label>
+        {canAddImage && <AdminForm entity="gallery" fixed={{ product: id }} label="افزودن به گالری">
+          <AdminImages gallery required limit={100 - product.media.length} label="افزودن عکس" />
         </AdminForm>}
         {canAddImage && <AdminMediaPicker keys={library} target={{ product: id, position: "append" }} />}
       </section>

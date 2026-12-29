@@ -101,6 +101,7 @@ body:has(.manager) { background: var(--surface); }
 .manager .manager-search button { background: var(--ink); color: var(--page); }
 @media (max-width: 61.99rem) {
   .manager-side { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
+  .manager-side .manager-brand { flex: none; white-space: nowrap; }
   .manager-side .manager-brand small, .manager-nav > div { display: none; }
   .manager-side .manager-nav { margin: 0; min-width: 0; }
   .manager-nav select { display: block; min-width: 0; max-width: 100%; padding-inline: .6rem; min-height: 2.75rem; background: var(--surface); border-radius: .65rem; font-weight: 700; }

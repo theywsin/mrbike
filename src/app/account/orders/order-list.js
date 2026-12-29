@@ -1,11 +1,12 @@
 import Link from "next/link";
+import { RideArt } from "@/components/ride-art";
 import { Price } from "@/components/store-price";
 import { Icon } from "@/components/store-icon";
 import { orderDate, orderStatus } from "@/components/order-format";
 
 export default function OrderList({ orders }) {
   if (!orders.length) return <div className="customer-empty">
-    <Icon name="bike" size={44} />
+    <RideArt name="crate" />
     <p>هنوز سفارشی ثبت نکرده‌اید.</p>
     <Link className="button button-primary" href="/shop">مشاهدهٔ محصولات <Icon name="arrow" size={18} /></Link>
   </div>;

@@ -21,7 +21,7 @@ export function saveRideSettings(actor, input) {
   if (startSpeed > maxSpeed) throw new CommerceError("RIDE_SPEED", 400);
   const prizes = [0, 1, 2].map(i => [
     value(input["threshold" + i], 1, 500),
-    value(input["amount" + i], 1, 500000),
+    value(input["amount" + i], 1, 10000000),
   ]);
   if (prizes[0][0] <= coinCount) throw new CommerceError("RIDE_IDLE", 400);
   if (prizes.some(([min, amount], i) => i &&

@@ -130,7 +130,14 @@ test("admin role, catalog operations, audit and shipment tracking", { timeout: 9
   assert.equal(wrongOrigin.status, 403);
 
   const mutate = (body, status = 200) => request("/api/admin", body, manager).then((response) => json(response, status));
-  const category = await mutate({ entity: "taxonomy", kind: "category", name: "دوچرخه کوهستان", slug: "admin-bikes", filter_keys: "قطر چرخ، جنس فریم" });
+  async function libraryImage(path) {
+    return (await json(await fetch(origin + "/api/admin/media?library=1&action=upload", {
+      method: "POST", headers: { origin, cookie: manager, "Content-Type": "image/png" }, body: await readFile(path),
+    }))).key;
+  }
+  const cover = await libraryImage("public/mr-bike.png");
+  const second = await libraryImage("public/mrbike-wordmark.png");
+  const category = await mutate({ entity: "taxonomy", initial_image_key: cover, initial_image_alt: "کوهستان", kind: "category", name: "دوچرخه کوهستان", slug: "admin-bikes", filter_keys: "قطر چرخ، جنس فریم" });
   await mutate({ entity: "taxonomy", kind: "category", id: category.id, name: "دوچرخه آزمایشی", slug: "admin-bikes" });
   const child = await mutate({ entity: "taxonomy", kind: "category", name: "زیردسته آزمایشی", slug: "admin-trail-category",
     parent_id: category.id, position: "4", description: "راهنمای دسته آزمایشی", seo_title: "عنوان سئو آزمایشی", seo_description: "توضیح سئو آزمایشی" });
@@ -150,10 +157,22 @@ test("admin role, catalog operations, audit and shipment tracking", { timeout: 9
   assert.match(filteredCategory, /property="og:image" content="https:\/\/mrbikebbl.ir\/api\/media\//);
   assert.match(filteredCategory, /"@type":"BreadcrumbList"/);
   assert.match(await (await request("/shop/admin-bikes")).text(), /<title>دوچرخه آزمایشی/);
-  const brand = await mutate({ entity: "taxonomy", kind: "brand", name: "مستر بایک", slug: "sample-brand" });
+  await mutate({entity:"blog_article", title:"راهنمای مسیر ۲", slug:"مسیر-ساحلی", summary:"شروع سفر", category:"سفر", body:"توضیحات سفر", active:true});
+  assert.match(await (await request("/blog?q=مسير+2")).text(), /راهنمای مسیر ۲/);
+  assert.equal((await request("/blog/" + encodeURIComponent("مسیر-ساحلی"))).status, 200);
+  await mutate({entity:"taxonomy", kind:"brand", name:"برند شمال", slug:"برند-شمال"});
+  assert.equal((await request("/brands/" + encodeURIComponent("برند-شمال"))).status, 200);
+  const brand = await mutate({ entity: "taxonomy", kind: "brand", initial_image_key: second, name: "مستر بایک", slug: "sample-brand" });
   const productInput = { entity: "product", title: "دوچرخه پنل مدیریت", slug: "admin-trail",
     category_id: child.id, brand_id: brand.id, specs: { model: "Trail" }, active: false };
-  const product = await mutate(productInput);
+  assert.equal((await db.query("SELECT image_key FROM commerce.categories WHERE id=$1", [category.id])).rows[0].image_key, cover);
+  assert.equal((await db.query("SELECT image_key FROM commerce.brands WHERE id=$1", [brand.id])).rows[0].image_key, second);
+  const gallery = [{ key: cover, alt: "نما" }, { key: second, alt: "جزئیات" }];
+  const product = await mutate({ ...productInput, gallery });
+  await mutate({ entity: "gallery", product: product.id, gallery: [gallery[0], { key: "missing" }] }, 400);
+  await mutate({ entity: "gallery", product: product.id, gallery });
+  const photos = await db.query("SELECT storage_key AS key, alt_text AS alt FROM commerce.product_media WHERE product_id=$1 ORDER BY position", [product.id]);
+  assert.deepEqual(photos.rows, [...gallery, ...gallery]);
   const variantInput = { entity: "variant", product_id: product.id, sku: "ADMIN-001", attributes: { "قطر چرخ": 29, "جنس فریم": "آلومینیوم" },
     price_irr: "120000000", compare_at_irr: "", on_hand: "4", active: true };
   const variant = await mutate(variantInput);
@@ -162,11 +181,24 @@ test("admin role, catalog operations, audit and shipment tracking", { timeout: 9
   await mutate({ ...variantInput, id: variant.id, price_irr: "110000000", compare_at_irr: "120000000", on_hand: "3" });
   assert.match(await (await request("/product/admin-trail")).text(), /۱۱٬۰۰۰٬۰۰۰ تومان/);
   assert.match(await (await request("/shop/admin-bikes")).text(), /دوچرخه پنل مدیریت/);
-  await mutate({ ...variantInput, sku: "ADMIN-002", attributes: { "قطر چرخ": 27, "جنس فریم": "کربن" } });
+  const otherVariant = await mutate({ ...variantInput, sku: "ADMIN-002", attributes: { "قطر چرخ": 27, "جنس فریم": "کربن" } });
   const wheel = new URLSearchParams({ "attr:قطر چرخ": "29", "attr:جنس فریم": "آلومینیوم" });
   const match = await (await request(`/shop/admin-bikes?${wheel}`)).text();
   assert.match(match, /name="attr:قطر چرخ"/);
   assert.match(match, /دوچرخه پنل مدیریت/);
+  assert.ok(match.includes("/product/admin-trail?variant=" + variant.id));
+  assert.ok(!match.includes("ADMIN-002"), "Quick add must not offer a filtered-out variant");
+  const bySku = await (await request("/search?q=ADMIN-۰۰۲")).text();
+  assert.ok(bySku.includes("/product/admin-trail?variant=" + otherVariant.id));
+  assert.ok(!bySku.includes("ADMIN-001"));
+  const suggestions = await json(await request("/api/catalog/suggestions?q=ADMIN-002"));
+  assert.equal(suggestions.products[0].variant_id, otherVariant.id);
+  assert.equal(suggestions.products[0].price, "120000000");
+  const chosen = await (await request("/product/admin-trail?variant=" + otherVariant.id)).text();
+  assert.match(chosen, /class="product-sku"[^>]*>[^<]*<bdi>ADMIN-002<\/bdi>/);
+  assert.match(await (await request("/admin/catalog?q=ADMIN-۰۰۲", null, manager)).text(), /دوچرخه پنل مدیریت/);
+  const localNumber = await (await request("/admin/operations/customers?q=۰۹۱۲۱۱۱۵۵۱۲", null, manager)).text();
+  assert.ok(localNumber.includes("09121115512"));
   wheel.set("attr:جنس فریم", "کربن");
   assert.match(await (await request(`/shop/admin-bikes?${wheel}`)).text(), /محصولی با این فیلترها پیدا نشد/);
 
@@ -184,7 +216,7 @@ test("admin role, catalog operations, audit and shipment tracking", { timeout: 9
     method: "POST", headers: { origin, cookie: manager, "Content-Type": "image/png" }, body: await readFile("public/mr-bike.png"),
   });
   await json(upload);
-  const { rows: [media] } = await db.query("SELECT storage_key FROM commerce.product_media WHERE product_id=$1", [product.id]);
+  const { rows: [media] } = await db.query("SELECT storage_key FROM commerce.product_media WHERE product_id=$1 ORDER BY position", [product.id]);
   const image = await request(`/api/media/${media.storage_key}`);
   assert.equal(image.headers.get("content-type"), "image/png");
 

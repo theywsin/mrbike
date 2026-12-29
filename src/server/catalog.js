@@ -20,17 +20,18 @@ const demoProducts = [
   { slug: "demo-helmet", title: "کلاه دوچرخه‌سواری کوهستان", model: "Trail Helmet", price: "14500000", category: "accessories", art: "helmet", stock: 0 },
 ].map((product) => ({ ...product, brand: "نمونه", brand_slug: "demo", available: product.stock > 0 }));
 
-const cardFields = (matchedVariant = false) => `
+const cardFields = (variantFilter = "") => `
   p.id, p.slug, p.title, p.specs->>'model' AS model, c.slug AS category,
   b.name AS brand, b.slug AS brand_slug, v.price_irr::text AS price,
   v.compare_at_irr::text AS compare_at,
-  ${matchedVariant ? "coalesce(v.in_stock, false)" : `EXISTS (SELECT 1 FROM commerce.variants av
+  ${variantFilter ? "coalesce(v.in_stock, false)" : `EXISTS (SELECT 1 FROM commerce.variants av
           JOIN commerce.inventory ai ON ai.variant_id = av.id
           WHERE av.product_id = p.id AND av.active AND NOT av.preorder AND ai.on_hand > ai.reserved)`} AS available,
-  (SELECT storage_key FROM commerce.product_media WHERE product_id = p.id ORDER BY position LIMIT 1) AS image,
-  COALESCE((SELECT json_agg(json_build_object('id', av.id, 'attributes', av.attributes, 'price', av.price_irr::text, 'sku', av.sku) ORDER BY av.price_irr,av.sku)
-    FROM commerce.variants av JOIN commerce.inventory ai ON ai.variant_id=av.id
-    WHERE av.product_id=p.id AND av.active AND NOT av.preorder AND ai.on_hand>ai.reserved), '[]'::json) AS cart_variants
+  v.id AS variant_id,
+  coalesce(v.image_key, (SELECT storage_key FROM commerce.product_media WHERE product_id = p.id ORDER BY position LIMIT 1)) AS image,
+  COALESCE((SELECT json_agg(json_build_object('id', variant.id, 'attributes', variant.attributes, 'price', variant.price_irr::text, 'sku', variant.sku) ORDER BY variant.price_irr,variant.sku)
+    FROM commerce.variants variant JOIN commerce.inventory i ON i.variant_id=variant.id
+    WHERE variant.product_id=p.id AND variant.active AND NOT variant.preorder AND i.on_hand>i.reserved ${variantFilter}), '[]'::json) AS cart_variants
 `;
 
 const productTables = (variantFilter = "") => `
@@ -38,11 +39,11 @@ const productTables = (variantFilter = "") => `
   JOIN commerce.categories c ON c.id = p.category_id
   LEFT JOIN commerce.brands b ON b.id = p.brand_id
   LEFT JOIN LATERAL (
-    SELECT variant.price_irr, variant.compare_at_irr, COALESCE(i.on_hand > i.reserved AND NOT variant.preorder, false) AS in_stock
+    SELECT variant.id, variant.image_key, variant.price_irr, variant.compare_at_irr, COALESCE(i.on_hand > i.reserved AND NOT variant.preorder, false) AS in_stock
     FROM commerce.variants variant
     LEFT JOIN commerce.inventory i ON i.variant_id = variant.id
     WHERE variant.product_id = p.id AND variant.active ${variantFilter}
-    ORDER BY COALESCE(i.on_hand > i.reserved AND NOT variant.preorder, false) DESC, variant.price_irr, variant.id LIMIT 1
+    ORDER BY COALESCE(i.on_hand > i.reserved AND NOT variant.preorder, false) DESC, variant.price_irr, variant.sku LIMIT 1
   ) v ON true
 `;
 
@@ -57,7 +58,7 @@ export async function categories({ withCover = false, storefrontOnly = false } =
   const { rows } = await getDatabase().query(`SELECT c.slug, c.name, c.description, c.seo_title, c.seo_description, c.seo_data, c.filter_keys, ${withCover ? `coalesce(c.image_key, (
     SELECT media.storage_key FROM commerce.products product
     JOIN commerce.product_media media ON media.product_id = product.id
-    WHERE product.category_id = c.id AND product.active AND product.source IS DISTINCT FROM 'mrbike-sample'
+    WHERE product.category_id = c.id AND product.active AND (NOT $1 OR product.source IS DISTINCT FROM 'mrbike-sample')
     ORDER BY product.created_at DESC, product.id, media.position LIMIT 1
   ))` : "c.image_key"} AS image_key, c.image_alt, parent.slug AS parent_slug FROM commerce.categories c LEFT JOIN commerce.categories parent ON parent.id = c.parent_id
     WHERE NOT $1::boolean OR c.id IN (
@@ -66,7 +67,7 @@ export async function categories({ withCover = false, storefrontOnly = false } =
         UNION
         SELECT ancestor.parent_id FROM commerce.categories ancestor JOIN visible ON visible.id = ancestor.id
       ) SELECT id FROM visible
-    ) ORDER BY c.position, c.name, c.id`, [storefrontOnly]);
+    ) ORDER BY c.position, c.name, c.id`, [storefrontOnly && !preview]);
   return rows.map((item) => ({ ...item, art: demoCategories.find(({ slug }) => slug === item.slug)?.art }));
 }
 
@@ -76,7 +77,7 @@ export async function brands({ storefrontOnly = false } = {}) {
     WHERE NOT $1::boolean OR EXISTS (
       SELECT 1 FROM commerce.products p WHERE p.brand_id = b.id AND p.active
         AND p.source IS DISTINCT FROM 'mrbike-sample'
-    ) ORDER BY position,name,id`, [storefrontOnly])).rows;
+    ) ORDER BY position,name,id`, [storefrontOnly && !preview])).rows;
 }
 
 export async function brandBySlug(slug) {
@@ -86,9 +87,11 @@ export async function brandBySlug(slug) {
 
 export async function searchCatalog(input = {}) {
   const { q = "", category = "", brand = "", available = false, discounted = false, sort = "latest", page = 1, min = null, max = null, size = "", color = "", attributes = {}, minRating = null } = input;
+  const guide = input.guide;
   const term = normalizeSearchText(q);
   if (await isDemo()) {
     const results = demoProducts.filter((item) =>
+      (!guide || (guide.slugs.includes(item.category) && new RegExp(guide.pattern,"i").test(item.title+" "+item.category))) &&
       sort !== "best-selling" && minRating === null && !size && !color && Object.keys(attributes).length === 0 &&
       (min === null || BigInt(item.price) >= BigInt(min)) && (max === null || BigInt(item.price) <= BigInt(max)) &&
       (!term || normalizeSearchText(`${item.title} ${item.model} ${item.brand}`).includes(term)) &&
@@ -98,6 +101,19 @@ export async function searchCatalog(input = {}) {
     if (sort === "price-down") results.sort((a, b) => Number(b.price) - Number(a.price));
     return { products: results.slice((page - 1) * pageSize, page * pageSize), pages: Math.max(1, Math.ceil(results.length / pageSize)), total: results.length, demo: true };
   }
+  // Match quick-add choices to the same options as the displayed price.
+  const titleMatch = `($1 = '' OR strpos(${normalizedSearchSql("concat_ws(' ', p.title, p.specs->>'model', b.name)")}, $1) > 0)`;
+  const variantFilter = `AND (${titleMatch} OR strpos(${normalizedSearchSql("variant.sku")}, $1) > 0)
+        AND (NOT $7 OR variant.compare_at_irr IS NOT NULL)
+        AND ($8::bigint IS NULL OR variant.price_irr >= $8)
+        AND ($9::bigint IS NULL OR variant.price_irr <= $9)
+        AND ($10 = '' OR lower(coalesce(variant.attributes->>'سایز', variant.attributes->>'size', '')) = lower($10))
+        AND ($11 = '' OR lower(coalesce(variant.attributes->>'رنگ', variant.attributes->>'color', '')) = lower($11))
+        AND NOT EXISTS (
+          SELECT 1 FROM jsonb_each_text($12::jsonb) facet
+          WHERE variant.attributes->>facet.key IS DISTINCT FROM facet.value
+        )
+        AND (NOT $4 OR (i.on_hand > i.reserved AND NOT variant.preorder))`;
   const sales = sort === "best-selling";
   const popularity = sort === "popular";
   const needsRatings = popularity || minRating !== null;
@@ -109,18 +125,9 @@ export async function searchCatalog(input = {}) {
       UNION
       SELECT child.id FROM commerce.categories child JOIN category_tree parent ON child.parent_id = parent.id
     ), filtered AS (
-      SELECT ${cardFields(true)}${popularity ? ", ratings.review_count::int AS review_count, ratings.average::float AS average_rating" : ""},
+      SELECT ${cardFields(variantFilter)}${popularity ? ", ratings.review_count::int AS review_count, ratings.average::float AS average_rating" : ""},
         row_number() OVER (ORDER BY ${input.availableFirst ? "coalesce(v.in_stock, false) DESC," : ""} ${order}, p.id) AS position
-      ${productTables(`AND (NOT $7 OR variant.compare_at_irr IS NOT NULL)
-        AND ($8::bigint IS NULL OR variant.price_irr >= $8)
-        AND ($9::bigint IS NULL OR variant.price_irr <= $9)
-        AND ($10 = '' OR lower(coalesce(variant.attributes->>'سایز', variant.attributes->>'size', '')) = lower($10))
-        AND ($11 = '' OR lower(coalesce(variant.attributes->>'رنگ', variant.attributes->>'color', '')) = lower($11))
-        AND NOT EXISTS (
-          SELECT 1 FROM jsonb_each_text($12::jsonb) facet
-          WHERE variant.attributes->>facet.key IS DISTINCT FROM facet.value
-        )
-        AND (NOT $4 OR (i.on_hand > i.reserved AND NOT variant.preorder))`)}
+      ${productTables(variantFilter)}
       ${needsRatings ? `LEFT JOIN LATERAL (
         SELECT count(*) AS review_count, avg(f.rating) AS average
         FROM commerce.product_feedback f
@@ -134,9 +141,9 @@ export async function searchCatalog(input = {}) {
         WHERE sv.product_id = p.id
       ) sales ON sales.quantity > 0` : ""}
       WHERE p.active AND (NOT $14::boolean OR p.source IS DISTINCT FROM 'mrbike-sample')
+        ${guide ? "AND c.slug = ANY($15::text[]) AND concat_ws(' ',p.title,c.name,c.slug,p.specs->>'model') ~* $16" : ""}
         AND ($13::int IS NULL${needsRatings ? " OR ratings.average >= $13" : ""})
-        AND ($1 = '' OR strpos(${normalizedSearchSql("concat_ws(' ', p.title, p.specs->>'model', b.name)")}, $1) > 0
-        OR EXISTS (SELECT 1 FROM commerce.variants sv WHERE sv.product_id = p.id AND sv.active AND strpos(${normalizedSearchSql("sv.sku")}, $1) > 0))
+        AND (${titleMatch} OR v.id IS NOT NULL)
         AND ($2 = '' OR c.id IN (SELECT id FROM category_tree)) AND ($3 = '' OR b.slug = $3)
         AND (v.price_irr IS NOT NULL OR (NOT $4 AND NOT $7 AND $8 IS NULL AND $9 IS NULL AND $10 = '' AND $11 = '' AND $12::jsonb = '{}'::jsonb))
     )
@@ -144,7 +151,7 @@ export async function searchCatalog(input = {}) {
       COALESCE((SELECT json_agg(items ORDER BY position) FROM (
         SELECT * FROM filtered ORDER BY position LIMIT $5 OFFSET $6
       ) items), '[]'::json) AS products
-  `, [term, category, brand, available, pageSize, (page - 1) * pageSize, discounted, min, max, size, color, JSON.stringify(attributes), minRating, input.storefrontOnly ?? false]);
+  `, [term, category, brand, available, pageSize, (page - 1) * pageSize, discounted, min, max, size, color, JSON.stringify(attributes), minRating, Boolean(input.storefrontOnly && !preview), ...(guide ? [guide.slugs, guide.pattern] : [])]);
   return { products: result.products, total: result.total, pages: Math.max(1, Math.ceil(result.total / pageSize)), demo: false };
 }
 
@@ -241,9 +248,9 @@ export async function featuredProducts() {
     SELECT ${cardFields()}
     ${productTables()}
     WHERE p.active AND p.home_position IS NOT NULL
-      AND p.source IS DISTINCT FROM 'mrbike-sample' AND v.price_irr IS NOT NULL
+      AND ($1 OR p.source IS DISTINCT FROM 'mrbike-sample') AND v.price_irr IS NOT NULL
     ORDER BY p.home_position, p.id LIMIT 4
-  `);
+  `, [preview]);
   return rows;
 }
 
@@ -314,4 +321,24 @@ export async function productRecommendations(product, catalogCategories) {
     related: rows.filter(({ section }) => section === "related"),
     complements: rows.filter(({ section }) => section === "complements"),
   };
+}
+
+const routes = {
+  mountain: "کوهستان|خاکی|mountain|mtb|trail",
+  city: "شهری|شهرى|city|urban|تاشو",
+  road: "جاده|کورسی|گراول|road|gravel",
+  any: ".",
+};
+
+export async function guideProducts(route, max, sort) {
+  const groups = await categories({ storefrontOnly:true });
+  const roots = new Set(bikeCategories);
+  for (const {slug,name} of groups) {
+    if (/^دوچرخه(?: |‌|$)/.test(name) || /-bikes$/.test(slug)) roots.add(slug);
+  }
+  const belongs = categoryMembership(groups);
+  const slugs = groups.filter(({slug}) => belongs(slug, roots)).map(c => c.slug);
+  const result = await searchCatalog({ storefrontOnly:true, available:true, sort, max,
+    guide:{slugs,pattern:routes[route]} });
+  return result.products.slice(0,3);
 }

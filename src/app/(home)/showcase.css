@@ -117,3 +117,5 @@
   .store-home .hero[data-scene] .hero-slide-controls { position: static; max-width: none; justify-content: center; margin: 0; }
   .store-home .hero[data-scene="photo"] .hero-inner { min-height: 16rem; }
 }
+
+.store-home .hero[data-scene] { top: 5px; }

@@ -43,7 +43,7 @@ export const operations = {
     query: `SELECT u.id, u.name, u."phoneNumber" AS phone, u."createdAt" AS joined,
       (SELECT count(*) FROM commerce.orders o WHERE o.user_id = u.id) AS orders
       FROM public."user" u WHERE u."phoneNumberVerified" IS TRUE
-      AND strpos(lower(u.name || ' ' || u."phoneNumber"), lower($1)) > 0
+      AND strpos(lower(concat_ws(' ', u.name, u."phoneNumber", regexp_replace(u."phoneNumber", '^[+]98', '0'))), lower($1)) > 0
       ORDER BY u."createdAt" DESC, u.id LIMIT 26 OFFSET $2`,
   },
   payments: {
